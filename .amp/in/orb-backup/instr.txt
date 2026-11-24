@@ -1,0 +1,7 @@
+Route this request typed into a coding assistant. Pick deterministic only if a program could answer it exactly by calling an API or CLI, with no judgement. Pick decision only if it asks for a yes/no judgement about text given in the request. Pick llm for anything else, such as writing, changing, reviewing or explaining code.
+
+1 = deterministic: A program could answer it exactly by calling an API or CLI, with no judgement (list, count, look up, show status).
+2 = decision: It asks for a yes/no judgement about text given in the request.
+3 = llm: Anything else: writing, changing, reviewing, planning or explaining code or documents.
+
+Answer with the number only.
