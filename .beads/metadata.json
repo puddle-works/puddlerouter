@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "puddlerouter",
+  "project_id": "6dfc5a2d-05e1-4a71-ba5b-ad3f212e52a9"
+}
