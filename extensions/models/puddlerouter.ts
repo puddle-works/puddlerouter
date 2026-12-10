@@ -1181,7 +1181,7 @@ function resourceStore(context: MethodContext): Store {
 /** The model type: `load`, `alwaysLlm`, `recall`, `merged`, `search` and `reply`. */
 export const model = {
   type: "@puddleworks/puddlerouter",
-  version: "2026.11.10.3",
+  version: "2026.12.10.1",
   upgrades: [
     {
       toVersion: "2026.11.04.1",
@@ -1223,6 +1223,12 @@ export const model = {
       toVersion: "2026.11.10.3",
       description:
         "split reads the turn file and runs in its own workflow after the reply (issue #25). No settings changed.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.10.1",
+      description:
+        "The manifest declares the MIT licence and labels (issue #66). No settings changed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],

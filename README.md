@@ -462,3 +462,9 @@ make contracts-check
 make guardrails-check
 make publish VISIBILITY=public DRY_RUN=1    # stops after the dry run
 ```
+
+## Licence
+
+MIT: see [LICENSE](LICENSE). The extension's manifest says so too
+(`license: MIT`), with the labels `puddleworks`, `claude-code` and `routing`,
+so the swamp registry shows both.
