@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/puddlerouter",
+  "version": "2026.12.10.1",
+  "reviewedAt": "2026-12-11T04:49:03Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Reviewed the archive at 5e87449: models/puddlerouter.ts, models/git_worktrees.ts, models/_lib/{allowlist,config,merged,search}.ts, three workflows, README and LICENSE. The extension holds no credentials and has no sensitive schema fields: Jev's key stays in the typesafe vault behind the jev instance, and @webframp/github runs with the user's own gh login. loadTurn still withholds a turn that looks like it holds a secret before anything is stored, and the guards keep a withheld turn from alwaysLlm, merged, match, route, decide and search; split stores nothing for it. No method takes turn text as a swamp input. The new PUDDLEROUTER_KEY_CHECK_REPO reaches swamp only when it matches ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$, so it cannot start with @ and be read as a file. The merged steps now carry the PR's head commit and the origin repo name, both read from GitHub and the git remote; neither is secret."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "Dropped or unreadable puddlerouter.yaml entries are now logged at warning in alwaysLlm and search, and swamp's method logger (a LogTape Logger behind in_process_executor's proxy) supports warning. alwaysLlm, recall, stats, split and worktree_list now log on entry as well as completion. Nits that do not change the verdict: merged logs on entry only when the turn says merged (it always logs on completion), and split ignores the config errors it loads, which alwaysLlm has already logged at warning for the same turn. Messages use structured placeholders and none logs turn text or secrets."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "A search where either swamp call fails (spawn error, non-zero exit, bad JSON) and no allowed extension is left now has kind failed. buildReply gives it a pass with reason \"extension search failed\", and the raise guard skips it, so no Capture request is logged. Probed at 5e87449: with a failing exec, live and shadow mode both pass with that reason; with only the registry search failing and the local search finding @swamp/git, candidates are still offered. A failed search is still never cached. load and stats throw before writing, merged records its error on the resource, and worktree_list throws with git's exit code and stderr."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "At 5e87449, make test passes 166 extension tests and 97 hook and workflow tests (Deno 2.9.9). The new tests cover kind failed and its pass, raise skipping a failed search, the warning level, the capped list and its text, the origin-branch check in the steps, the allowlist without @mesgme/*, the key-check guard and empty default, and the hook passing PUDDLEROUTER_KEY_CHECK_REPO only when shaped owner/name. The shipped files pass deno fmt, lint and check. deno fmt still flags three test files that do not ship."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "Every method overwrites fixed instance names, so reruns replace data. The route cache is keyed by version and sourceRef and the search cache by query hash; a failed search is never cached. The live raise step keys on the sourceRef, so one Capture request per turn, and it no longer runs for a failed search. The key check raises at most one issue per outage, and now none at all unless a repo is named. merged and worktree_list only read."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "A bare \"merged\" still reads @webframp/github list_prs (gh pr list --limit 20), but checkMerged now sets capped when it gets 20 rows, adds \"(newest 20 merged PRs only)\" to the summary, and tells Claude an older PR was not looked at and how to name one. With exactly 20 merged PRs in all the note is a false alarm, which is harmless. Other external responses are still type-checked before use: swamp search JSON, runModel results through str() and Array.isArray, and a recipe match only when matched === true. The steps' gh pr view and git ls-remote commands use real flags and fields (headRefName, headRefOid)."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Deno.Command(...).output() collects and closes stdout and stderr, and stdin is null. The extension creates no temporary files; the hook owns the turn file and its copy. The swamp and git subprocesses have no timeout of their own and are bounded by the workflow's 1m maxWallClock, and the hook fails open after its own timeout. No cloud resources."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "The key-check workflow's repo input now defaults to empty, its raise step is guarded by inputs.repo == \"\", and the hook passes a repo only from PUDDLEROUTER_KEY_CHECK_REPO, so an adopter no longer opens issues in puddle-works/puddlerouter. The README says to name your own repo and not someone else's. The manifest description now says live mode is the hook's default, matching the hook. DEFAULT_ALLOWLIST is @swamp/*, @webframp/* and @puddleworks/*. The README names puddle-works/puddlerouter only as puddle-works' own setting and @mesgme only as an example of a personal scope and in historical shadow-log queries. No real IPs, hostnames, account IDs or private paths ship."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "Every schema is a plain z.object with no passthrough, looseObject or catchall. Mechanical checks at 5e87449: every writeResource call writes exactly its schema's fields. MergedPr gains head, and every way a PR enters prs (atHead, ahead, absent, open/closed, errorPr) sets it; MergedCheck gains capped, set by the failure object, the merged method's empty object and the result. search's kind and reply's matchKind both gain failed, and the workflow passes search's kind straight into matchKind. The only cap in stored data is search's three candidates, which is the contract."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "All ten puddlerouter specs declare lifetime and garbageCollection, unchanged: per-turn records 14d and 2000 versions, routeCache 7d and 1, searchCache and stats 1d, worktreeList ephemeral and 10."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "na",
+      "note": "Not a lifecycle model: the methods route turns and record what happened, and the only external writes (a Capture request, a GitHub issue) are other extensions' methods that the workflows call."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "pass",
+      "note": "No method changes external state. The merged steps no longer tell Claude to delete the origin branch outright: the step deletes the branch locally and on origin only after gh pr view shows it is the PR's head branch at the PR's head commit and git ls-remote shows origin's branch still at that commit, otherwise it leaves origin alone. Probed with a capped bare \"merged\" and one clean worktree: the step names the PR, the repo from origin and the full head commit. The worktree is still called clean only when its HEAD is the PR's head and git status is clean. The workflows' mutating steps are guarded: raise runs only in live mode, with no confident pick and a search that did not fail, and the key check raises only when its check fails and a repo is named."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "Within each method execution the names differ across specs: reply writes reply and route-v1-<hash>, search writes search and search-<hash>. Each spec is written by one method with one shape."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "Cached state is read back with readResource through resourceStore. stats reads reply history with queryData because it needs many versions across runs. Other models are reached through runModel only."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "issue",
+      "note": "Low. The version is still 2026.12.10.1 (unpublished), and the model, manifest and instance typeVersion agree, as version_test.ts checks. The upgrade entry's migration is right: GlobalArgsSchema is still empty, so returning the settings unchanged is correct. But its description still reads \"The manifest declares the MIT licence and labels (issue #66). No settings changed.\", while this version now also changes behaviour for anyone upgrading: no key-check issue is raised until PUDDLEROUTER_KEY_CHECK_REPO is set, @mesgme/* leaves the default allowlist, a failed search passes to Claude instead of blocking, and the merged steps check before deleting an origin branch. ADR 0002, which records the first two, does not ship (additionalFiles are README and LICENSE). The README describes the new behaviour, but nothing a user sees at upgrade says it changed."
+    }
+  ]
+}

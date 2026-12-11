@@ -118,9 +118,10 @@ Deno.test("the extension adds worktree_list to @swamp/git and writes worktree-li
     name: string;
     data: Record<string, unknown>;
   }[] = [];
+  const logged: string[] = [];
   const ctx = {
     globalArgs: { repoPath: "/nonexistent/puddlerouter-test" },
-    logger: { info: () => {} },
+    logger: { info: (msg: string) => void logged.push(msg) },
     writeResource: (
       spec: string,
       name: string,
@@ -133,5 +134,7 @@ Deno.test("the extension adds worktree_list to @swamp/git and writes worktree-li
   // The repo path does not exist, so git cannot start there.
   await assertRejects(() => method.execute({}, ctx));
   assertEquals(written, []);
+  // The entry log comes before git runs, so a failed list still shows it.
+  assertEquals(logged, ["Listing worktrees in {repoPath}"]);
   assertEquals(Object.keys(extension.resources), ["worktreeList"]);
 });

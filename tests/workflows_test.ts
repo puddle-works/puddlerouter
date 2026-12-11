@@ -236,6 +236,7 @@ Deno.test("raise logs a Capture request, only in live mode for a turn nothing ca
   for (
     const part of [
       'inputs.mode == "live"',
+      'steps.search.outputs.kind != "failed"',
       'steps.search.outputs.kind == "candidates"',
       'steps.pick.outputs.choice != "none"',
       "steps.pick.outputs.confidence >= inputs.cutoff",
@@ -369,6 +370,22 @@ Deno.test("the router leans on @puddleworks/recipes and ships no sync of its own
   assertEquals([def.type, def.name], ["@puddleworks/recipes", "recipes"]);
 });
 
+Deno.test("the manifest names the hook's default mode", async () => {
+  const hook = await Deno.readTextFile(
+    new URL("../hooks/puddlerouter.sh", import.meta.url),
+  );
+  const mode = /^MODE="\$\{PUDDLEROUTER_MODE:-(\w+)\}"$/m.exec(hook)?.[1];
+  assertEquals(mode, "live");
+  const { description } = await readYaml("manifest.yaml") as {
+    description: string;
+  };
+  assert(
+    description.includes("In live mode, the hook's default,"),
+    description,
+  );
+  assert(!/shadow mode \(the default\)/.test(description), description);
+});
+
 Deno.test("the key check asks Jev a small question daily and raises one issue per outage", async () => {
   const file = "workflow-puddlerouter-key-check.yaml";
   const check = await stepOf(file, "check");
@@ -403,7 +420,10 @@ Deno.test("the key check asks Jev a small question daily and raises one issue pe
   };
   assertEquals(wf.name, "@puddleworks/puddlerouter-key-check");
   assertEquals(wf.trigger.schedule, "0 8 * * *");
-  assertEquals(wf.inputs.properties.repo.default, "puddle-works/puddlerouter");
+  // No default repo: an adopter's failed check must never raise an issue in
+  // puddle-works/puddlerouter. Without a repo the raise step is skipped.
+  assertEquals(wf.inputs.properties.repo.default, "");
+  assertEquals(raise.guard, '${{ inputs.repo == "" }}');
   const manifest = await readYaml("manifest.yaml") as { workflows: string[] };
   assert(manifest.workflows.includes(file));
 });

@@ -6,6 +6,7 @@
 import { assert, assertEquals, assertMatch } from "jsr:@std/assert@1";
 import {
   checkMerged,
+  LIST_CAP,
   matchMerged,
   type ModelCall,
   type RunResult,
@@ -171,10 +172,21 @@ Deno.test("a numbered merged PR at a clean worktree's head is safe to clean up",
   assertEquals(check.summary, "#12 clean");
   assertMatch(check.text, /#12 .*is merged/);
   assertMatch(check.text, /Remove the worktree \/home\/me\/orca\/repo-feature/);
-  assertMatch(
+  // origin's branch is only deleted once Claude has checked it is the PR's
+  // head branch, still at the head that merged.
+  assertMatch(check.text, /Delete the branch me\/feature locally\./);
+  assert(!/locally and on origin/.test(check.text));
+  assert(
+    check.text.includes(
+      "Delete it on origin only if it is #12's head branch and has not " +
+        "moved: `gh pr view 12 --repo me/repo --json headRefName,headRefOid` " +
+        `must show me/feature and ${HEAD}, and ` +
+        "`git ls-remote origin refs/heads/me/feature` must show " +
+        `${HEAD}. Otherwise leave the branch on origin alone.`,
+    ),
     check.text,
-    /Delete the branch me\/feature, locally and on origin/,
   );
+  assertEquals(check.prs[0].head, HEAD);
   assertMatch(check.text, /Pull main in \/home\/me\/dev\/repo/);
   assertMatch(check.text, /nothing was changed/);
   assertEquals(
@@ -279,9 +291,10 @@ Deno.test("the main checkout on the PR's branch is switched back, not removed", 
   const check = await checkMerged([12], run);
   assertEquals(check.prs[0].verdict, "primary");
   assertMatch(check.text, /Switch \/home\/me\/dev\/repo to main and pull/);
+  assertMatch(check.text, /Delete the branch me\/feature locally\./);
   assertMatch(
     check.text,
-    /Delete the branch me\/feature, locally and on origin/,
+    /Delete it on origin only if it is #12's head branch/,
   );
   assert(!/Remove the worktree/.test(check.text));
 });
@@ -328,6 +341,44 @@ Deno.test("bare merged checks the latest merged PRs and keeps those with a workt
   assertEquals(check.checked, [12, 11, 10]);
   // No ancestry checks for a bare "merged": only an exact head match counts.
   assert(!calls.some((c) => c.method === "is_ancestor"));
+});
+
+Deno.test("bare merged says when GitHub's list of merged PRs was cut off", async () => {
+  const merged = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      number: 100 + i,
+      updatedAt: `2026-10-${String(1 + (i % 28)).padStart(2, "0")}T10:00:00Z`,
+    }));
+  const prs = Object.fromEntries(
+    Array.from({ length: LIST_CAP }, (_, i) => [
+      100 + i,
+      { state: "MERGED", headRefOid: "7".repeat(40) },
+    ]),
+  );
+  // One under the cap: the list is whole.
+  const under = await checkMerged(
+    [],
+    fakeRun({ merged: merged(LIST_CAP - 1), prs }).run,
+  );
+  assertEquals(under.capped, false);
+  assert(!/Only the/.test(under.text));
+  // At the cap, an older merged PR may be missing.
+  const full = await checkMerged(
+    [],
+    fakeRun({ merged: merged(LIST_CAP), prs }).run,
+  );
+  assertEquals(full.capped, true);
+  assertMatch(
+    full.text,
+    /Only the 20 merged PRs GitHub listed were looked at.*"123 merged"/,
+  );
+  assertMatch(full.summary, /\(newest 20 merged PRs only\)$/);
+  // A numbered check does not list PRs, so it is never capped.
+  const numbered = await checkMerged(
+    [100],
+    fakeRun({ merged: merged(LIST_CAP), prs }).run,
+  );
+  assertEquals(numbered.capped, false);
 });
 
 Deno.test("bare merged with no worktree at a merged PR's head says so", async () => {

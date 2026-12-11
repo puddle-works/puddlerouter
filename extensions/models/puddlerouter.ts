@@ -247,9 +247,10 @@ export const ReplyArgsSchema = z.object({
   answerCutoff: z.number().min(0.5).max(1).default(0.8).describe(
     "A yes needs `yes` at or above this, a no at or below 1 minus this.",
   ),
-  matchKind: z.enum(["recipe", "candidates", "none"]).optional().describe(
-    "recipe if the `match` step matched, else the `search` step's kind.",
-  ),
+  matchKind: z.enum(["recipe", "candidates", "none", "failed"]).optional()
+    .describe(
+      "recipe if the `match` step matched, else the `search` step's kind.",
+    ),
   recipeId: z.string().optional().describe("The matched recipe's id."),
   resultAction: z.string().optional().describe(
     "What `execute` did: ran, ask, would-ask or none; empty if it did not run.",
@@ -710,8 +711,12 @@ const NO_CANDIDATE = "No such candidate.";
 
 /** What `search` stores. */
 export const SearchSchema = z.object({
-  /** candidates: search found extensions; none: it found nothing allowed. */
-  kind: z.enum(["candidates", "none"]),
+  /**
+   * candidates: search found extensions; none: it found nothing allowed;
+   * failed: it found nothing allowed and a swamp search failed, so nothing
+   * can be said about the turn.
+   */
+  kind: z.enum(["candidates", "none", "failed"]),
   /** The words searched for. */
   query: z.string(),
   candidates: z.array(z.object({ name: z.string(), description: z.string() })),
@@ -833,20 +838,21 @@ async function searchJson(exec: Exec, args: string[]): Promise<unknown> {
 }
 
 /**
- * Extensions swamp finds for the query, before the allowlist. A search from
- * the last day is reused; a failed search is never stored.
+ * Extensions swamp finds for the query, before the allowlist, and whether
+ * either search failed. A search from the last day is reused; a failed
+ * search is never stored.
  */
 async function searchExtensions(
   query: string,
   exec: Exec,
   now: Date,
   store?: Store,
-): Promise<Search["candidates"]> {
+): Promise<{ found: Search["candidates"]; failed: boolean }> {
   const key = `search-${(await hex(query)).slice(0, 32)}`;
   try {
     const entry = SearchCacheSchema.safeParse(await store?.read(key));
     if (entry.success && fresh(entry.data.cachedAt, SEARCH_TTL_MS, now)) {
-      return entry.data.found;
+      return { found: entry.data.found, failed: false };
     }
   } catch { /* read failed: search instead */ }
   const [local, registry] = await Promise.all([
@@ -872,7 +878,8 @@ async function searchExtensions(
     }
   }
   const list = [...found].map(([name, description]) => ({ name, description }));
-  if (store && local !== null && registry !== null) {
+  const failed = local === null || registry === null;
+  if (store && !failed) {
     try {
       await store.write("searchCache", key, {
         found: list,
@@ -880,12 +887,13 @@ async function searchExtensions(
       });
     } catch { /* not cached: the next turn searches again */ }
   }
-  return list;
+  return { found: list, failed };
 }
 
 /**
  * The extensions swamp finds for a deterministic turn's content words, on the
- * allowlist. Search failing is not an error.
+ * allowlist. Search failing is not an error, but when it leaves no allowed
+ * candidate the kind is failed, not none: nothing was shown to be missing.
  */
 export async function searchTurn(
   text: string,
@@ -897,14 +905,16 @@ export async function searchTurn(
 ): Promise<Search> {
   const allow = allowPredicate(config.allowlist);
   const query = searchQuery(text);
-  const found = query ? await searchExtensions(query, exec, now, store) : [];
+  const { found, failed } = query
+    ? await searchExtensions(query, exec, now, store)
+    : { found: [], failed: false };
   const candidates = found.filter(({ name }) => allow(name)).slice(
     0,
     MAX_CANDIDATES,
   );
   const d = requestDraft(text, sourceRef, query, candidates);
   return {
-    kind: candidates.length ? "candidates" : "none",
+    kind: candidates.length ? "candidates" : failed ? "failed" : "none",
     query,
     candidates,
     criteria: criteriaFor(candidates),
@@ -1111,6 +1121,9 @@ export function buildReply(
       extension = candidate.name;
       text = extensionHint(candidate.name);
       reason = `extension ${candidate.name}, no recipe`;
+    } else if (args.matchKind === "failed") {
+      // Nothing was searched, so nothing shows the turn is unanswerable.
+      reason = "extension search failed";
     } else if (args.mode === "shadow") {
       wouldAction = "block";
       reason = "no extension found, would log a request";
@@ -1161,7 +1174,10 @@ interface MethodContext {
     data: Record<string, unknown>,
   ) => Promise<{ name: string }>;
   readResource: (name: string) => Promise<Record<string, unknown> | null>;
-  logger: { info: (msg: string, props: Record<string, unknown>) => void };
+  logger: {
+    info: (msg: string, props: Record<string, unknown>) => void;
+    warning: (msg: string, props: Record<string, unknown>) => void;
+  };
   /** Runs another model's method in process; `merged` uses it. */
   runModel?: RunModel;
   /** A CEL query over swamp data; `stats` reads the stored replies with it. */
@@ -1181,7 +1197,7 @@ function resourceStore(context: MethodContext): Store {
 /** The model type: `load`, `alwaysLlm`, `recall`, `merged`, `search` and `reply`. */
 export const model = {
   type: "@puddleworks/puddlerouter",
-  version: "2026.11.10.3",
+  version: "2026.12.10.1",
   upgrades: [
     {
       toVersion: "2026.11.04.1",
@@ -1223,6 +1239,12 @@ export const model = {
       toVersion: "2026.11.10.3",
       description:
         "split reads the turn file and runs in its own workflow after the reply (issue #25). No settings changed.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.10.1",
+      description:
+        "The manifest declares the MIT licence and labels (issue #66). No settings changed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
@@ -1300,9 +1322,11 @@ export const model = {
         "Check the turn against the alwaysLlm list in puddlerouter.yaml; store `alwaysLlm`.",
       arguments: AlwaysLlmArgsSchema,
       execute: async (args: AlwaysLlmArgs, context: MethodContext) => {
+        context.logger.info("Checking always-LLM phrases", {});
         const config = await loadConfig(args.repoDir);
         if (config.errors.length) {
-          context.logger.info("puddlerouter.yaml: {errors}", {
+          // A dropped entry changes routing, so the owner needs to see it.
+          context.logger.warning("puddlerouter.yaml: {errors}", {
             errors: config.errors.join("; "),
           });
         }
@@ -1331,6 +1355,7 @@ export const model = {
           mainCheckout: "",
           prs: [],
           checked: [],
+          capped: false,
           summary: "",
           text: "",
           error: "",
@@ -1361,6 +1386,9 @@ export const model = {
         "actions and delay; store `stats`. Reads only.",
       arguments: StatsArgsSchema,
       execute: async (args: StatsArgs, context: MethodContext) => {
+        context.logger.info("Counting turns over {days} days", {
+          days: args.days,
+        });
         if (!context.queryData) throw new Error("queryData is not available");
         const records = await context.queryData(
           'modelType == "@puddleworks/puddlerouter" && name == "reply" && version >= 0',
@@ -1385,6 +1413,7 @@ export const model = {
         "stored for an empty, withheld, capture: or always-LLM turn.",
       arguments: SplitArgsSchema,
       execute: async (args: SplitArgs, context: MethodContext) => {
+        context.logger.info("Splitting turn", {});
         // Cleaned as load cleans it, so the pieces match what was routed.
         const turn = await loadTurn(
           await Deno.readTextFile(args.turnFile),
@@ -1451,7 +1480,7 @@ export const model = {
         context.logger.info("Searching for turn", {});
         const config = await loadConfig(args.repoDir);
         if (config.errors.length) {
-          context.logger.info("puddlerouter.yaml: {errors}", {
+          context.logger.warning("puddlerouter.yaml: {errors}", {
             errors: config.errors.join("; "),
           });
         }
@@ -1504,6 +1533,9 @@ export const model = {
         "Read Jev's earlier answers for the turn from the route cache; store `recall`.",
       arguments: RecallArgsSchema,
       execute: async (args: RecallArgs, context: MethodContext) => {
+        context.logger.info("Recalling route for {sourceRef}", {
+          sourceRef: args.sourceRef,
+        });
         const recalled = await recallRoute(
           resourceStore(context),
           args.sourceRef,

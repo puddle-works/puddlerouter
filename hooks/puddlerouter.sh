@@ -27,6 +27,9 @@
 #   PUDDLEROUTER_TIMEOUT     seconds to wait for swamp (default 15)
 #   PUDDLEROUTER_SWAMP       swamp binary (default swamp; tests use a fake)
 #   PUDDLEROUTER_KEY_CHECK=off  skip the daily key check
+#   PUDDLEROUTER_KEY_CHECK_REPO  owner/name of the GitHub repo a failed key
+#                            check raises its issue in (default: none, so
+#                            no issue is raised)
 #   PUDDLEROUTER_RECIPES_SYNC=off  skip the daily recipes sync
 #   PUDDLEROUTER_SPLIT=off   skip the split log (issue #25)
 #   PUDDLEROUTER_STATE       where the day stamps are kept
@@ -34,8 +37,9 @@
 #
 # Key check: the first turn of each day, skipped or not, also starts the
 # `@puddleworks/puddlerouter-key-check` workflow in the background. It raises
-# an issue when Jev's key stops working, which this hook would otherwise
-# hide by failing open.
+# an issue in PUDDLEROUTER_KEY_CHECK_REPO when Jev's key stops working, which
+# this hook would otherwise hide by failing open. With no repo named (or one
+# not shaped owner/name) it raises none.
 #
 # Recipes sync: the first turn of each day, skipped or not, also starts the
 # `@puddleworks/recipes-sync` workflow in the background, which gathers the
@@ -103,8 +107,10 @@ first_today() {
 }
 
 if [ "${PUDDLEROUTER_KEY_CHECK:-on}" != off ] && first_today key-check-day; then
-  "$SWAMP" workflow run @puddleworks/puddlerouter-key-check \
-    --repo-dir "$REPO" </dev/null >/dev/null 2>&1 &
+  key_args=(workflow run @puddleworks/puddlerouter-key-check --repo-dir "$REPO")
+  [[ "${PUDDLEROUTER_KEY_CHECK_REPO:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] &&
+    key_args+=(--input "repo=$PUDDLEROUTER_KEY_CHECK_REPO")
+  "$SWAMP" "${key_args[@]}" </dev/null >/dev/null 2>&1 &
 fi
 
 sync_due=
