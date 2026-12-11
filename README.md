@@ -120,8 +120,13 @@ method has no way to call another model type. Every argument is checked first:
 
 - A search passes at most four words, each matching `[a-z0-9][a-z0-9_-]*` and
   three or more characters, from `searchQuery` in `_lib/search.ts`.
-- Only allowlisted extensions are offered as candidates (`@swamp/*`, `@mesgme/*`,
-  `@webframp/*`, `@puddleworks/*`, plus whatever `puddlerouter.yaml` adds).
+- Only allowlisted extensions are offered as candidates (`@swamp/*`,
+  `@webframp/*`, `@puddleworks/*`, plus whatever `puddlerouter.yaml` adds). A
+  personal scope, such as `@mesgme/*`, is not a default: add it with `allow:`.
+- If a search fails (swamp missing, a non-zero exit, output that isn't JSON)
+  and finds no allowed extension, the turn goes to Claude as normal. Nothing is
+  logged in Capture, because a failed search doesn't show that nothing could
+  answer it.
 
 `@puddleworks/recipes` runs recipes the same way; its README says how.
 
@@ -216,15 +221,25 @@ Each PR gets one verdict:
 | `error`          | The PR could not be looked up                                              |
 
 Only `clean` and `primary` give steps ("Remove the worktree …", "Switch … to
-main and pull", "Delete the branch …, locally and on origin", "Pull main in …").
+main and pull", "Delete the branch … locally", "Pull main in …"). The branch on
+origin is deleted only after a check that the steps spell out: `gh pr view`
+must show it is the PR's head branch at the PR's head commit, and
+`git ls-remote origin` must show origin's branch still at that commit. The
+local branch can have a different name from the PR's, and someone may have
+pushed to origin's branch since the merge; either way, origin's branch is left
+alone.
+
+A bare "merged" looks at the merged PRs GitHub lists, and that list stops at
+20 (`@webframp/github`'s `list_prs`). When it is full, the answer says so: an
+older merged PR was not looked at, so name it ("123 merged") to check it.
 The answer goes to Claude as a hint (`additionalContext`), so Claude does the
 steps; the hook never blocks these turns, in shadow or live mode. A PR's title
 is shown only once it is merged, cut to 60 characters. The check takes 1 to 4
 seconds.
 
-Known gaps: ignored files in a worktree are not seen, `origin/main` is as fresh
-as the last fetch, and the steps suggest deleting the remote branch even if
-GitHub already did.
+Known gaps: ignored files in a worktree are not seen, and `origin/main` is as
+fresh as the last fetch. If GitHub already deleted the branch on origin,
+`git ls-remote` shows nothing and the steps leave it alone.
 
 puddlerouter will not do these steps itself. The cleanup becomes its own
 request in Capture and its own extension, and a write recipe will call it. See
@@ -292,13 +307,17 @@ fails open, so routing stops without any sign. The first turn of each day
 (skipped turns included) starts `@puddleworks/puddlerouter-key-check` in the
 background. It asks Jev a small routing question (the same `choice` call a
 route step makes), and if that fails it raises one issue
-("Jev's API key check failed") in `puddle-works/puddlerouter`. The issue is
+("Jev's API key check failed") in the GitHub repo named by
+`PUDDLEROUTER_KEY_CHECK_REPO` (as `owner/name`), with your own `gh` login.
+Without that setting no issue is raised: the failed check is only in swamp's
+run history. puddle-works' own setup sets it to `puddle-works/puddlerouter`;
+don't point it at a repo you don't own. The issue is
 de-duplicated per outage: its key counts the checks that have passed, so a
 new one is raised only after the key has worked again. The workflow's daily
 `0 8 * * *` schedule only fires under `swamp serve`. To check by hand:
 
 ```sh
-swamp workflow run @puddleworks/puddlerouter-key-check
+swamp workflow run @puddleworks/puddlerouter-key-check --input repo=owner/name
 ```
 
 ## Set up
@@ -333,7 +352,9 @@ Hook settings (environment): `PUDDLEROUTER=off` skips every turn;
 `PUDDLEROUTER_MODE=live|shadow` (default `live`); `PUDDLEROUTER_REPO`, the swamp
 repo puddlerouter runs in and logs Capture requests in (default
 `~/dev/puddlerouter`); `PUDDLEROUTER_TIMEOUT` seconds to wait for swamp
-(default 15); `PUDDLEROUTER_KEY_CHECK=off` skips the daily key check and
+(default 15); `PUDDLEROUTER_KEY_CHECK_REPO`, the `owner/name` GitHub repo a
+failed key check raises its issue in (default none, so no issue is raised; see
+[Key check](#key-check)); `PUDDLEROUTER_KEY_CHECK=off` skips the daily key check and
 `PUDDLEROUTER_RECIPES_SYNC=off` the daily recipes sync, whose day stamps are kept
 in `PUDDLEROUTER_STATE` (default `~/.local/state/puddlerouter`);
 `PUDDLEROUTER_SPLIT=off` skips the background split log (issue #25).

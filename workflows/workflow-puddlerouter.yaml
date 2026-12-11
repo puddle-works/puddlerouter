@@ -413,7 +413,8 @@ jobs:
           Log one request in Capture as a draft, through
           @puddleworks/capture-log-request, for a deterministic turn that no
           recipe or allowlisted extension can answer, or for a capture: turn.
-          The turn's sourceRef is
+          Skipped when the search failed, since then nothing shows the turn
+          is unanswerable. The turn's sourceRef is
           the Idempotency-Key, so the same turn gives the same request. Live
           mode only, so shadow mode has no side effects.
         dependsOn:
@@ -431,6 +432,7 @@ jobs:
         guard: >-
           ${{ !(inputs.mode == "live" && has(steps.search) &&
           has(steps.search.outputs) &&
+          steps.search.outputs.kind != "failed" &&
           !(steps.search.outputs.kind == "candidates" &&
           ((steps.recall.outputs.hasPick &&
           steps.recall.outputs.pickChoice != "none" &&
