@@ -1244,7 +1244,18 @@ export const model = {
     {
       toVersion: "2026.12.10.1",
       description:
-        "The manifest declares the MIT licence and labels (issue #66). No settings changed.",
+        "The manifest declares the MIT licence and labels (issue #66). The model's " +
+        "global arguments are unchanged, but four things behave differently. " +
+        "(1) The daily key check raises its issue only in the repo named by " +
+        "PUDDLEROUTER_KEY_CHECK_REPO (owner/name); unset, it raises none. " +
+        "(2) @mesgme/* is no longer in the default allowlist. " +
+        "(3) A search that fails and finds no allowed extension passes the turn " +
+        "to Claude, instead of blocking it and logging a Capture request. " +
+        "(4) The merged steps delete a branch on origin only after gh pr view " +
+        "and git ls-remote show it is the PR's head branch, still at its head. " +
+        "To keep the old behaviour, set PUDDLEROUTER_KEY_CHECK_REPO=" +
+        "puddle-works/puddlerouter where the hook runs, and add " +
+        "allow: ['@mesgme/*'] to the runtime repo's puddlerouter.yaml.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
