@@ -274,7 +274,10 @@ function fakeContext(written: Written[], events: string[] = []) {
     },
     readResource: (_name: string): Promise<Record<string, unknown> | null> =>
       Promise.resolve(null),
-    logger: { info: (msg: string) => void events.push(`log ${msg}`) },
+    logger: {
+      info: (msg: string) => void events.push(`log ${msg}`),
+      warning: (msg: string) => void events.push(`warning ${msg}`),
+    },
   };
 }
 
@@ -457,12 +460,66 @@ Deno.test("searchTurn lists candidates from the local types and the registry", a
   assert(calls.every((c) => !c.join(" ").includes("hetzner servers in my")));
 });
 
-Deno.test("searchTurn fails open to none when searches fail or find nothing", async () => {
-  const none = await searchTurn("list the hetzner servers", fakeExec({}).exec);
+const NOTHING = {
+  "model type search": JSON.stringify({ results: [] }),
+  "extension search": JSON.stringify({ extensions: [] }),
+};
+
+Deno.test("searchTurn tells a failed search from one that found nothing", async () => {
+  const none = await searchTurn(
+    "list the hetzner servers",
+    fakeExec(NOTHING).exec,
+  );
   assertEquals(none.kind, "none");
   assertEquals(none.candidates, []);
-  const empty = await searchTurn("hello", fakeExec({}).exec);
+  // Both failing, or either: nothing shows the turn is unanswerable.
+  for (
+    const replies of [
+      {} as Record<string, string>,
+      { "model type search": NOTHING["model type search"] },
+      { "extension search": NOTHING["extension search"] },
+    ]
+  ) {
+    const failed = await searchTurn(
+      "list the hetzner servers",
+      fakeExec(replies).exec,
+    );
+    assertEquals(failed.kind, "failed", JSON.stringify(Object.keys(replies)));
+    assertEquals(failed.candidates, []);
+  }
+  // A failed search that still found an allowed extension offers it.
+  const partial = await searchTurn(
+    "list the hetzner servers",
+    fakeExec({
+      "extension search": JSON.stringify({
+        extensions: [{ name: "@swamp/hetzner-cloud", description: "" }],
+      }),
+    }).exec,
+  );
+  assertEquals(partial.kind, "candidates");
+  // A turn with no content words searches nothing, so nothing failed.
+  const empty = await searchTurn("is it?", fakeExec({}).exec);
+  assertEquals(empty.query, "");
   assertEquals(empty.kind, "none");
+});
+
+Deno.test("a failed search never blocks the turn or logs a request", () => {
+  for (const mode of ["live", "shadow"] as const) {
+    const r = buildReply({
+      mode,
+      sourceRef: "puddlerouter:0123456789abcdef",
+      choice: "deterministic",
+      confidence: 0.9,
+      cutoff: 0.7,
+      matchKind: "failed",
+      // Even if a request URL came through, a failed search is not proof.
+      requestUrl: "http://127.0.0.1:3002/requests/r1",
+    });
+    assertEquals([r.action, r.wouldAction], ["pass", "pass"], mode);
+    assertEquals(r.request, "");
+    assertEquals(r.text, "");
+    assertMatch(r.reason, /extension search failed$/);
+  }
 });
 
 const detArgs = {
@@ -637,7 +694,7 @@ Deno.test("searchTurn passes the phrase, and no candidates when the turn has no 
 Deno.test("searchTurn carries the request draft for a turn nothing can answer", async () => {
   const m = await searchTurn(
     "list the hetzner servers",
-    fakeExec({}).exec,
+    fakeExec(NOTHING).exec,
     new Date(),
     "puddlerouter:0123456789abcdef",
   );
@@ -1606,7 +1663,7 @@ function methodContext(resources: Record<string, unknown> = {}) {
         Promise.resolve(
           (resources[name] ?? null) as Record<string, unknown> | null,
         ),
-      logger: { info: () => {} },
+      logger: { info: () => {}, warning: () => {} },
     },
   };
 }
@@ -1642,6 +1699,64 @@ Deno.test("alwaysLlm with no file stores no hit", async () => {
     assertEquals(written.alwaysLlm.pattern, "");
   } finally {
     await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("a puddlerouter.yaml entry that is dropped is logged at warning", async () => {
+  const dir = await Deno.makeTempDir();
+  try {
+    // An unclosed group does not compile, so the phrase is dropped.
+    await Deno.writeTextFile(
+      `${dir}/puddlerouter.yaml`,
+      "alwaysLlm: ['^(load the handover']\n",
+    );
+    for (const method of ["alwaysLlm", "search"] as const) {
+      const events: string[] = [];
+      const args = method === "alwaysLlm"
+        ? { text: "load the handover", repoDir: dir }
+        : { text: "x", sourceRef: REF, repoDir: dir, capture: true };
+      await (model.methods[method].execute as (
+        a: unknown,
+        c: unknown,
+      ) => Promise<unknown>)(args, fakeContext([], events));
+      assertEquals(
+        events.filter((e) => e.includes("puddlerouter.yaml")),
+        ["warning puddlerouter.yaml: {errors}"],
+        method,
+      );
+    }
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("alwaysLlm, recall, stats and split log on entry, before any write", async () => {
+  const dir = await Deno.makeTempDir();
+  const turnFile = await Deno.makeTempFile();
+  try {
+    await Deno.writeTextFile(turnFile, "git status, then fix it");
+    const runs: [string, unknown, Record<string, unknown>][] = [
+      ["alwaysLlm", { text: "git status", repoDir: dir }, {}],
+      ["recall", { sourceRef: REF }, {}],
+      ["stats", { days: 7 }, { queryData: () => Promise.resolve([]) }],
+      ["split", { turnFile, repoDir: dir, maxChars: 2000 }, {
+        runModel: () =>
+          Promise.resolve({ ok: true, resources: [{ attributes: {} }] }),
+      }],
+    ];
+    for (const [method, args, extra] of runs) {
+      const events: string[] = [];
+      await (model.methods[method as "recall"].execute as (
+        a: unknown,
+        c: unknown,
+      ) => Promise<unknown>)(args, { ...fakeContext([], events), ...extra });
+      assertMatch(events[0] ?? "", /^log /, method);
+      assert(events.some((e) => e.startsWith("write ")), method);
+      assert(events.filter((e) => e.startsWith("log ")).length >= 2, method);
+    }
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+    await Deno.remove(turnFile);
   }
 });
 

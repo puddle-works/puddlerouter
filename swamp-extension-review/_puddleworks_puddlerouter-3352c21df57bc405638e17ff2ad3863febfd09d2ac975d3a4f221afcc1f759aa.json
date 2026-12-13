@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/puddlerouter",
+  "version": "2026.12.10.1",
+  "reviewedAt": "2026-12-11T03:48:41Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Reviewed the archive at 7525cf8: models/puddlerouter.ts, models/git_worktrees.ts, models/_lib/{allowlist,config,merged,search}.ts, three workflows, README and LICENSE. The extension holds no credentials and has no sensitive schema fields: Jev's key stays in the typesafe vault behind the jev instance, and @webframp/github runs with the user's own gh login. loadTurn runs looksSecret on the raw turn, pasted blocks included, before anything is stored; a match stores a placeholder, and the workflow guards skip alwaysLlm, merged, match, route, decide and search for a withheld turn. split re-runs loadTurn and stores nothing for a withheld turn. No method takes turn text as a swamp input; load and split take a file path."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "issue",
+      "note": "Low. Problems in puddlerouter.yaml (an alwaysLlm pattern that does not compile, a bad allow entry, an unreadable file) are logged at info and the entry is dropped. A dropped alwaysLlm phrase changes routing, so a turn the owner meant for Claude can be routed and, in live mode, blocked; this belongs at warning. alwaysLlm, recall, stats, split and worktree_list log only on completion, not on entry. Every message uses structured placeholders, and none logs turn text or secrets: logs carry the sourceRef, the matched pattern, PR numbers and search's query (at most four content words of a turn that was not withheld)."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "issue",
+      "note": "Low. searchJson turns any failure of the swamp subprocess (spawn error, non-zero exit, bad JSON) into null, and the search resource has no field that says a search failed, so a failed search looks like a search that found nothing. Run directly at 7525cf8: searchTurn with a failing exec returns kind none, and buildReply in live mode, given the request URL the raise step then logs, returns action block with \"No swamp recipe or extension can answer this yet\". So when both searches fail on a deterministic turn, live mode blocks the turn and logs a Capture request, though nothing was searched. If only the registry search fails, the local results are still used. The user can recover by resending with llm:. Elsewhere, load and stats throw before writing, merged records its error on the resource and never throws, and worktree_list throws with git's exit code and stderr."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "At 7525cf8, make test passes 161 extension tests and 95 hook and workflow tests (Deno 2.9.9, from swamp's doctor). The tests cover failure paths: failed searches are not cached, a recipe that fails passes, a failed merged check, a failed git call, split recording a failed recipe call, and a missing runModel or queryData. version_test.ts ties the model version, the manifest version and the last upgrade entry together. deno fmt --check flags three test files (puddlerouter_test.ts, _lib/config_test.ts, _lib/example_test.ts); none of them ships."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "Every method overwrites fixed instance names (turn, reply, search, recall, merged, split, stats, alwaysLlm, worktree-list), so a rerun replaces data and cannot pile it up. The route cache is keyed by a version and the sourceRef, and the search cache by a hash of the query; a failed search is never cached. The live raise step uses the sourceRef as its Idempotency-Key, so the same turn logs one Capture request. The key check's idempotencyKey counts the successful checks so far, so it raises one issue per outage. merged and worktree_list only read."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "issue",
+      "note": "Low. For a bare \"merged\", checkMerged calls @webframp/github list_prs (2026.10.14.1, the pinned version), which runs gh pr list --state merged --limit 20. It then re-sorts those 20 by updatedAt and takes three, so a merged PR outside the 20 that gh returns is never looked at, and nothing reports the cap. Every other external response is checked before use: swamp search JSON goes through typeof and Array.isArray guards, runModel results are read with str() and type checks, and a recipe match counts only when matched === true."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Deno.Command(...).output() collects and closes stdout and stderr, and stdin is null. File reads use Deno.readTextFile. The extension creates no temporary files, because the hook owns the turn file and its copy. The swamp and git subprocesses have no timeout of their own, so a hung registry search is bounded only by the workflow's 1m maxWallClock (the hook stops waiting after its own timeout and fails open). The extension creates no cloud resources."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "issue",
+      "note": "Medium: workflow-puddlerouter-key-check.yaml ships with repo defaulting to puddle-works/puddlerouter, and the documented hook starts it daily with no --input repo. So any other adopter who follows the README opens a public issue, \"Jev's API key check failed\", in puddle-works/puddlerouter under their own gh login whenever their Jev key expires or runs out of allowance. The README says where the issue goes, but the default is the owner's repo, and ADR 0001 says this version exists so that other teams can adopt it. Low: the manifest description says \"shadow mode (the default)\", while the shipped README says the router has run in live mode since step 5 and the hook defaults to live; the workflow input does default to shadow, but a reader of the registry listing is told it never blocks by default. Low: DEFAULT_ALLOWLIST trusts @mesgme/*, the owner's personal scope, for every adopter. No real IPs, hostnames, account IDs or private paths ship: the README uses 127.0.0.1, example.com addresses and $HOME paths."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "Every resource and argument schema is a plain z.object; there is no passthrough, looseObject or catchall. Mechanical checks: every writeResource call (turn, reply, search, recall, routeCache, searchCache, merged, split, stats, alwaysLlm, worktreeList) writes every field its schema declares and nothing else, with no placeholder standing in for real data. merged's failure object fills all eight MergedCheck fields. The only result cap in stored data is search's candidates: three, as c1 to c3 for Jev's pick, which is the documented contract."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "All ten puddlerouter specs declare lifetime and garbageCollection: per-turn records for 14d with 2000 versions, routeCache for 7d with 1, searchCache and stats for 1d, and worktreeList is ephemeral with 10. The routeCache and searchCache instances are per key, so one version each is right."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "na",
+      "note": "Not a lifecycle model: the methods route turns and record what happened, and the only external writes (a Capture request, a GitHub issue) belong to other extensions' methods that the workflows call."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "issue",
+      "note": "Low. No method of this extension changes external state. The merged check is the safety check for a clean-up Claude then carries out, and it calls a worktree clean only when its HEAD is the merged PR's head and git status is clean. Its steps also say \"Delete the branch <b>, locally and on origin\", where <b> is the local worktree's branch name. Nothing checks that origin has a branch of that name, that it is the PR's head branch, or that it has not moved since the merge. The shipped workflows' mutating steps are guarded: raise runs only in live mode with no confident pick, and the key check raises an issue only when its check fails."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "Within each method execution the names differ across specs: reply writes reply and route-v1-<hash>, and search writes search and search-<hash>. Each spec is written by exactly one method with one shape, so no two methods collide on the same name with different data."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "Cached state is read back with readResource through resourceStore (routeCache, searchCache). stats reads the reply history with queryData, because it needs many versions across runs, not one instance. Other models are reached through runModel, never by reading their data directly."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "pass",
+      "note": "The model version moves from 2026.11.10.3 to 2026.12.10.1 with a matching upgrade entry whose upgradeAttributes returns the settings unchanged. That is right: GlobalArgsSchema is still an empty object, and nothing else changed in the code. The manifest version and the puddlerouter instance's typeVersion both move to 2026.12.10.1, and version_test.ts enforces that they agree. The archived manifest carries license: MIT, which matches the LICENSE file, and the labels puddleworks, claude-code and routing. worktree_list extends @swamp/git, so it has no version of its own."
+    }
+  ]
+}

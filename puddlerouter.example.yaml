@@ -2,9 +2,9 @@
 # A bad entry is dropped and logged; the rest of the file still applies.
 
 # Extension scopes or names to trust, on top of the defaults
-# (@swamp/*, @mesgme/*, @webframp/*, @puddleworks/*).
+# (@swamp/*, @webframp/*, @puddleworks/*). Add a personal scope here.
 allow:
-  - "@webframp/*"
+  - "@mesgme/*"
 
 # Methods you know only read, so their recipes answer at once: "extension method".
 # Any other method asks first and shows its plan, because the router cannot tell

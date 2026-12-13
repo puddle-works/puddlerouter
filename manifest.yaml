@@ -1,9 +1,14 @@
 manifestVersion: 1
 name: "@puddleworks/puddlerouter"
-version: "2026.11.10.3"
-description: "Routes each turn typed into Claude Code to swamp, Jev or Claude. In live mode Jev answers yes/no questions without Claude; shadow mode (the default) logs what live mode would do and always lets Claude run."
+version: "2026.12.10.1"
+description: "Routes each turn typed into Claude Code to swamp, Jev or Claude. In live mode, the hook's default, Jev answers yes/no questions and recipes answer what they can without Claude; shadow mode (PUDDLEROUTER_MODE=shadow) only logs what live mode would do and always lets Claude run."
 repository: "https://github.com/puddle-works/puddlerouter"
 visibility: public
+license: MIT
+labels:
+  - puddleworks
+  - claude-code
+  - routing
 additionalFiles:
   - README.md
   - LICENSE

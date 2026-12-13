@@ -6,22 +6,35 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { allowPredicate, DEFAULT_ALLOWLIST, parseConfig } from "./config.ts";
 
-Deno.test("the default allowlist trusts swamp, mesgme, webframp and puddleworks", () => {
+Deno.test("the default allowlist trusts swamp, webframp and puddleworks", () => {
   const ok = allowPredicate(DEFAULT_ALLOWLIST);
   for (
     const n of [
       "@swamp/git",
-      "@mesgme/hetzner-cloud-power",
       "@webframp/github",
       "@puddleworks/puddlerouter",
       "@swamp/aws/ec2",
     ]
   ) assert(ok(n), n);
   for (
-    const n of ["@swampy/git", "swamp/git", "@other/git", "@swamp/", "@swamp"]
+    const n of [
+      "@swampy/git",
+      "swamp/git",
+      "@other/git",
+      "@swamp/",
+      "@swamp",
+      // A personal scope is the owner's to add, not every adopter's default.
+      "@mesgme/hetzner-cloud-power",
+    ]
   ) {
     assert(!ok(n), n);
   }
+});
+
+Deno.test("an owner adds a personal scope back with allow:", () => {
+  const c = parseConfig("allow: ['@mesgme/*']\n");
+  assertEquals(c.errors, []);
+  assert(allowPredicate(c.allowlist)("@mesgme/hetzner-cloud-power"));
 });
 
 Deno.test("allow entries add to the defaults; bad entries are reported and dropped", () => {
@@ -92,7 +105,13 @@ Deno.test("requester is the email requests are logged for; anything else is drop
   const ok = parseConfig("requester: mark@example.com\n");
   assertEquals(ok.requester, "mark@example.com");
   assertEquals(ok.errors, []);
-  for (const bad of ["requester: mark\n", "requester: [a@b.c]\n", "requester: ''\n"]) {
+  for (
+    const bad of [
+      "requester: mark\n",
+      "requester: [a@b.c]\n",
+      "requester: ''\n",
+    ]
+  ) {
     const c = parseConfig(bad);
     assertEquals(c.requester, "", bad);
     assertEquals(c.errors.length, 1, bad);

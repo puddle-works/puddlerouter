@@ -40,6 +40,8 @@ const GITHUB = { modelType: "@webframp/github", name: "github" };
 const MAX_NUMBERS = 5;
 /** Merged PRs a bare "merged" looks at, newest first. */
 const LATEST = 3;
+/** The most PRs @webframp/github list_prs returns (gh pr list --limit 20). */
+export const LIST_CAP = 20;
 /** Worktrees checked for commits after a numbered PR's head. */
 const MAX_ANCESTRY = 10;
 
@@ -79,6 +81,8 @@ export const MergedPrSchema = z.object({
   url: z.string(),
   /** GitHub's state: MERGED, OPEN or CLOSED; empty if it could not be read. */
   state: z.string(),
+  /** The PR's head commit; empty if it could not be read. */
+  head: z.string(),
   /**
    * clean: safe to remove; dirty: uncommitted changes; ahead: commits after
    * the PR's head; primary: the main checkout is on the PR's branch; absent:
@@ -116,6 +120,11 @@ export const MergedCheckSchema = z.object({
   prs: z.array(MergedPrSchema),
   /** The PR numbers looked up. */
   checked: z.array(z.number().int()),
+  /**
+   * True when a bare "merged" got a full list from list_prs, which stops at
+   * LIST_CAP: an older merged PR was not looked at.
+   */
+  capped: z.boolean(),
   /** One line per PR for the reply's reason, e.g. "#12 clean". */
   summary: z.string(),
   /** What was found and the steps to finish; empty when `ok` is false. */
@@ -172,6 +181,7 @@ export async function checkMerged(
     mainCheckout: "",
     prs: [],
     checked: [],
+    capped: false,
     summary: "",
     text: "",
     error,
@@ -220,9 +230,10 @@ export async function checkMerged(
       title: oneLine(str(c?.title)),
       url: str(c?.url),
       state: str(c?.state).toUpperCase(),
+      head: str(c?.headRefOid),
       note: "",
     };
-    return { base, head: str(c?.headRefOid) };
+    return { base, head: base.head };
   };
 
   const atHead = async (
@@ -252,6 +263,7 @@ export async function checkMerged(
     title: "",
     url: "",
     state: "",
+    head: "",
     verdict: "error",
     worktree: "",
     branch: "",
@@ -261,6 +273,7 @@ export async function checkMerged(
 
   const prs: MergedPr[] = [];
   let checked = numbers;
+  let capped = false;
   if (numbers.length) {
     for (const n of numbers) {
       try {
@@ -321,6 +334,7 @@ export async function checkMerged(
       const rows = Array.isArray(list.pullRequests)
         ? (list.pullRequests as { number: number; updatedAt?: string }[])
         : [];
+      capped = rows.length >= LIST_CAP;
       latest = rows
         .toSorted((a, b) => str(b.updatedAt).localeCompare(str(a.updatedAt)))
         .slice(0, LATEST)
@@ -339,11 +353,23 @@ export async function checkMerged(
       }
     }
   }
-  const check = { ok: true, repo, mainCheckout, prs, checked, error: "" };
+  const check = {
+    ok: true,
+    repo,
+    mainCheckout,
+    prs,
+    checked,
+    capped,
+    error: "",
+  };
   return {
     ...check,
-    summary: summarise(prs, checked),
-    text: mergedText(prs, checked, mainCheckout, main?.branch ?? ""),
+    summary: summarise(prs, checked) +
+      (capped ? ` (newest ${LIST_CAP} merged PRs only)` : ""),
+    text: mergedText(prs, checked, mainCheckout, main?.branch ?? "", {
+      repo,
+      capped,
+    }),
   };
 }
 
@@ -401,6 +427,7 @@ function mergedText(
   checked: number[],
   mainCheckout: string,
   mainBranch: string,
+  { repo, capped }: { repo: string; capped: boolean },
 ): string {
   const base = isMain(mainBranch) ? mainBranch : "main";
   const lines = [
@@ -417,6 +444,12 @@ function mergedText(
         : "- No merged PRs were found.",
     );
   }
+  if (capped) {
+    lines.push(
+      `- Only the ${LIST_CAP} merged PRs GitHub listed were looked at, so an ` +
+        'older one was not. Name it, as in "123 merged", to check it.',
+    );
+  }
   const steps: string[] = [];
   let switched = false;
   for (const p of prs) {
@@ -426,7 +459,16 @@ function mergedText(
       switched = true;
     }
     if (p.verdict === "clean" || p.verdict === "primary") {
-      steps.push(`Delete the branch ${p.branch}, locally and on origin.`);
+      // The local branch name may not be the PR's head branch, and origin's
+      // branch may have moved since the merge, so Claude checks both first.
+      steps.push(
+        `Delete the branch ${p.branch} locally. Delete it on origin only if ` +
+          `it is #${p.number}'s head branch and has not moved: ` +
+          `\`gh pr view ${p.number} --repo ${repo} --json headRefName,headRefOid\` ` +
+          `must show ${p.branch} and ${p.head}, and ` +
+          `\`git ls-remote origin refs/heads/${p.branch}\` must show ` +
+          `${p.head}. Otherwise leave the branch on origin alone.`,
+      );
     }
   }
   if (steps.length && !switched && mainCheckout) {

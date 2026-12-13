@@ -510,6 +510,37 @@ Deno.test("starts the key check in the background on the first turn of the day",
   }
 });
 
+Deno.test("the key check raises its issue only in the repo the adopter names", async () => {
+  const cases: [string | undefined, string | null][] = [
+    [undefined, null],
+    ["", null],
+    ["acme/ops", "acme/ops"],
+    ["@/etc/passwd", null],
+    ["acme", null],
+    ["acme/ops extra", null],
+  ];
+  for (const [repo, passed] of cases) {
+    const state = await Deno.makeTempDir();
+    try {
+      const run = await runHook("/review", {
+        PUDDLEROUTER_KEY_CHECK: "on",
+        PUDDLEROUTER_STATE: state,
+        ...(repo === undefined ? {} : { PUDDLEROUTER_KEY_CHECK_REPO: repo }),
+      }, { waitForCall: true });
+      assertEquals(run.calls.length, 1, `repo ${repo}`);
+      if (passed === null) assertMatch(run.calls[0], KEY_CHECK);
+      else {
+        assertEquals(
+          run.calls[0].replace(/--repo-dir \S+/, "--repo-dir R"),
+          `workflow run @puddleworks/puddlerouter-key-check --repo-dir R --input repo=${passed}`,
+        );
+      }
+    } finally {
+      await Deno.remove(state, { recursive: true });
+    }
+  }
+});
+
 Deno.test("runs the key check at most once a day", async () => {
   const state = await Deno.makeTempDir();
   try {

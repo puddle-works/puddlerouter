@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/puddlerouter",
+  "version": "2026.12.10.1",
+  "reviewedAt": "2026-12-13T09:07:18Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Unchanged since round 2 (5e87449, hash c00fd914): 87baa38 changes only the 2026.12.10.1 upgrade description string in models/puddlerouter.ts. No credentials or sensitive fields; secret-looking turns are withheld before storage; turn text never travels as a swamp input; PUDDLEROUTER_KEY_CHECK_REPO reaches swamp only when shaped owner/name. The new note names no secret."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "Unchanged since round 2 (5e87449, hash c00fd914): 87baa38 changes only the 2026.12.10.1 upgrade description string in models/puddlerouter.ts. Dropped puddlerouter.yaml entries log at warning; every method logs on entry and completion (merged logs on entry only for a matching turn); structured placeholders, no turn text or secrets in logs."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "Unchanged since round 2 (5e87449, hash c00fd914): 87baa38 changes only the 2026.12.10.1 upgrade description string in models/puddlerouter.ts. A failed search with no allowed candidate has kind failed and passes to Claude without a Capture request; load and stats throw before writing; merged records its error; worktree_list throws with git's exit code and stderr."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "At 87baa38, make test passes 166 extension tests and 97 hook and workflow tests (Deno 2.9.9). version_test.ts still ties the model, manifest and last upgrade entry together. No test covers the note's wording, which is fine for prose."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "Unchanged since round 2 (5e87449, hash c00fd914): 87baa38 changes only the 2026.12.10.1 upgrade description string in models/puddlerouter.ts. Fixed instance names, keyed caches, failed searches never cached, one Capture request per sourceRef, at most one key-check issue per outage and none without a repo."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "Unchanged since round 2 (5e87449, hash c00fd914): 87baa38 changes only the 2026.12.10.1 upgrade description string in models/puddlerouter.ts. External responses are type-checked before use; a bare merged reports when list_prs returned its full 20."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Unchanged since round 2 (5e87449, hash c00fd914): 87baa38 changes only the 2026.12.10.1 upgrade description string in models/puddlerouter.ts. Subprocess output is collected and closed, no temporary files, subprocesses bounded by the workflow's 1m maxWallClock."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "Unchanged since round 2 (5e87449, hash c00fd914): 87baa38 changes only the 2026.12.10.1 upgrade description string in models/puddlerouter.ts. Key-check issues need an owner/name repo, the manifest says live is the hook's default, the default allowlist is @swamp/*, @webframp/* and @puddleworks/*, and no real infrastructure identifiers ship. The note names puddle-works/puddlerouter only as the setting that keeps puddle-works' old behaviour."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "Unchanged since round 2 (5e87449, hash c00fd914): 87baa38 changes only the 2026.12.10.1 upgrade description string in models/puddlerouter.ts. Plain z.object schemas; every writeResource call writes exactly its schema's fields, including merged's head and capped and kind/matchKind failed."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "Unchanged since round 2 (5e87449, hash c00fd914): 87baa38 changes only the 2026.12.10.1 upgrade description string in models/puddlerouter.ts. All ten specs declare lifetime and garbageCollection."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "na",
+      "note": "Not a lifecycle model: the methods route turns and record what happened; the only external writes are other extensions' methods the workflows call."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "pass",
+      "note": "Unchanged since round 2 (5e87449, hash c00fd914): 87baa38 changes only the 2026.12.10.1 upgrade description string in models/puddlerouter.ts. No method changes external state; the merged steps delete an origin branch only after gh pr view and git ls-remote match the PR's head branch and commit; raise and the key check's issue step are guarded."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "Unchanged since round 2 (5e87449, hash c00fd914): 87baa38 changes only the 2026.12.10.1 upgrade description string in models/puddlerouter.ts. Names differ across specs within each execution; each spec has one writer and one shape."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "Unchanged since round 2 (5e87449, hash c00fd914): 87baa38 changes only the 2026.12.10.1 upgrade description string in models/puddlerouter.ts. readResource for cached state, queryData for stats history, runModel for other models."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "issue",
+      "note": "Low. Checked against every shipped change from 2026.11.10.3 (b94c244) to 87baa38: the note now covers them all: the licence and labels, the key check needing PUDDLEROUTER_KEY_CHECK_REPO, @mesgme/* leaving the allowlist, a failed search passing to Claude, the checked origin-branch delete, the capped list with capped and head in the merged data, failed in kind and matchKind, and warning-level config logs, plus the two settings that keep the old behaviour. The migration is right: global arguments are unchanged, so upgradeAttributes returns them as they are. But the known limit is overstated. It says that under swamp serve the scheduled key check runs with an empty repo and cannot raise an issue. With no override that is true, and PUDDLEROUTER_KEY_CHECK_REPO does not change it, because only the hook reads it. But swamp 20261211.005349.0 applies trigger inputs to a scheduled fire (src/serve/deps.ts resolves workflow.triggerInputs for triggerSource schedule), and `swamp workflow trigger set @puddleworks/puddlerouter-key-check --schedule \"0 8 * * *\" --input repo=owner/name` sets that override in serve.yaml, so the scheduled check can raise an issue. The note should say it raises none unless a trigger override names the repo. Issue #68 misses this route too, and the README's Key check section does not mention the limit at all. Whether the pinned swamp 20261026.014016.0 has trigger overrides could not be checked: that release is no longer downloadable."
+    }
+  ]
+}

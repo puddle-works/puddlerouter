@@ -4,7 +4,9 @@ description: >-
   Check that Jev's API key still works, and raise a GitHub issue when it does
   not. An expired key makes every route step fail, and the router fails open,
   so without this check routing stops silently. The hook starts this on the
-  first turn of each day; the schedule only fires under swamp serve.
+  first turn of each day; the schedule only fires under swamp serve. No issue
+  is raised unless repo names the adopter's own repo: the hook passes
+  PUDDLEROUTER_KEY_CHECK_REPO.
 version: 1
 tags:
   maxReruns: "3"
@@ -16,8 +18,10 @@ inputs:
   properties:
     repo:
       type: string
-      default: puddle-works/puddlerouter
-      description: The GitHub repo the issue is raised in.
+      default: ""
+      description: >-
+        The GitHub repo (owner/name) the issue is raised in. Empty raises no
+        issue: the failed check is only in the run history.
 jobs:
   - name: main
     steps:
@@ -42,11 +46,13 @@ jobs:
       - name: raise
         description: >-
           Raise one issue per outage. The key counts the successful checks so
-          far, so it stays the same until the key works again.
+          far, so it stays the same until the key works again. Skipped when no
+          repo is named, so an adopter never raises one in someone else's repo.
         dependsOn:
           - step: check
             condition:
               type: failed
+        guard: '${{ inputs.repo == "" }}'
         task:
           type: model_method
           modelIdOrName: github

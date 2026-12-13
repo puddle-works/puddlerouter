@@ -126,6 +126,7 @@ export const extension = {
         const repoPath = typeof ctx.globalArgs.repoPath === "string"
           ? ctx.globalArgs.repoPath
           : ".";
+        ctx.logger.info("Listing worktrees in {repoPath}", { repoPath });
         const worktrees = await listWorktrees(repoPath);
         ctx.logger.info("Found {count} worktrees", {
           count: worktrees.length,

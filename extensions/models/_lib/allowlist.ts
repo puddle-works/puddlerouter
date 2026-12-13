@@ -2,8 +2,9 @@
  * The extensions a search may offer Jev to pick from.
  *
  * An entry is `@scope/*` (any extension in the scope, nested names included)
- * or an exact `@scope/name`. The defaults are the scopes the owner trusts;
- * the local `puddlerouter.yaml` can add more.
+ * or an exact `@scope/name`. The defaults are the scopes every adopter can
+ * trust: swamp's own and the ones this package already depends on. A
+ * personal scope goes in the local `puddlerouter.yaml` (`allow:`).
  *
  * @module
  */
@@ -11,7 +12,6 @@
 /** Scopes trusted by default. */
 export const DEFAULT_ALLOWLIST: string[] = [
   "@swamp/*",
-  "@mesgme/*",
   "@webframp/*",
   "@puddleworks/*",
 ];
