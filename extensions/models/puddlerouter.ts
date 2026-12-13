@@ -1262,9 +1262,12 @@ export const model = {
         "To keep the old behaviour, set PUDDLEROUTER_KEY_CHECK_REPO=" +
         "puddle-works/puddlerouter where the hook runs, and add " +
         "allow: ['@mesgme/*'] to the runtime repo's puddlerouter.yaml. " +
-        "Known limit: under swamp serve, the scheduled key check runs with an " +
-        "empty repo and cannot raise an issue; setting " +
-        "PUDDLEROUTER_KEY_CHECK_REPO does not change that.",
+        "Known limit: under swamp serve, the scheduled key check raises no " +
+        "issue unless a trigger override names the repo (swamp workflow " +
+        "trigger set @puddleworks/puddlerouter-key-check --schedule " +
+        "'0 8 * * *' --input repo=owner/name), and PUDDLEROUTER_KEY_CHECK_REPO " +
+        "does not affect it. Checked against swamp 20261211.005349.0, which " +
+        "applies a trigger override's inputs to scheduled runs.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
