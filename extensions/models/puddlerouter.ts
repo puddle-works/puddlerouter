@@ -1245,7 +1245,7 @@ export const model = {
       toVersion: "2026.12.10.1",
       description:
         "The manifest declares the MIT licence and labels (issue #66). The model's " +
-        "global arguments are unchanged, but four things behave differently. " +
+        "global arguments are unchanged, but these things behave differently. " +
         "(1) The daily key check raises its issue only in the repo named by " +
         "PUDDLEROUTER_KEY_CHECK_REPO (owner/name); unset, it raises none. " +
         "(2) @mesgme/* is no longer in the default allowlist. " +
@@ -1253,9 +1253,18 @@ export const model = {
         "to Claude, instead of blocking it and logging a Capture request. " +
         "(4) The merged steps delete a branch on origin only after gh pr view " +
         "and git ls-remote show it is the PR's head branch, still at its head. " +
+        "(5) A bare merged answer says when GitHub's list of merged PRs stopped " +
+        "at 20, so an older one was not looked at; the merged data gains " +
+        "capped, and each PR in it gains head. " +
+        "(6) The search data's kind and the reply's matchKind can be failed. " +
+        "(7) puddlerouter.yaml entries that are dropped are logged at warning, " +
+        "not info. " +
         "To keep the old behaviour, set PUDDLEROUTER_KEY_CHECK_REPO=" +
         "puddle-works/puddlerouter where the hook runs, and add " +
-        "allow: ['@mesgme/*'] to the runtime repo's puddlerouter.yaml.",
+        "allow: ['@mesgme/*'] to the runtime repo's puddlerouter.yaml. " +
+        "Known limit: under swamp serve, the scheduled key check runs with an " +
+        "empty repo and cannot raise an issue; setting " +
+        "PUDDLEROUTER_KEY_CHECK_REPO does not change that.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
