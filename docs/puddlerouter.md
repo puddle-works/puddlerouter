@@ -1251,8 +1251,12 @@ go-live, and the release is 2026.12.14.1.
 - **No turn text in inputs (RH2a).** The hook passes the commit-message file
   git gives it; the PR workflow writes the title and body to temp files. Only
   paths go into `--input`, never text, as for chat turns. The PR workflow
-  takes the key from the organisation secret `TYPESAFE_API_KEY`, puts it in
-  the repo's swamp vault as `typesafe TYPESAFE_API_KEY`, and the judges run
+  signs in to swamp with the repo secrets `SWAMP_API_KEY` and
+  `SWAMP_SIGNIN_TOKEN`, the same two the publish dry run uses — CI proved
+  this on PR #69's first run, where `swamp extension install` failed without
+  them. It takes the Jev key from the organisation secret
+  `TYPESAFE_API_KEY`, puts it in the repo's swamp vault as
+  `typesafe TYPESAFE_API_KEY`, and the judges run
   without it if it is missing — the comment then holds the code checks only.
   The secret's existence is unverified from here (the GitHub API answers
   403); Mark adds it if it is absent.

@@ -40,7 +40,10 @@ score before go-live, and which version ships it. Mark decided each on
   machine or Jev says holds up the work. Both checks also run plain code
   checks (empty or over-length text, a trailing full stop) that need no key.
 - The PR check cannot run Jev until the organisation secret exists; until
-  then it posts the code checks only. Mark adds the secret.
+  then it posts the code checks only. Mark adds the secret. The workflow
+  signs in to swamp with the repo secrets the publish dry run already uses
+  (`SWAMP_API_KEY`, `SWAMP_SIGNIN_TOKEN`), so an adopter needs those two
+  too.
 - The extension gains a second and third workflow
   (`@puddleworks/puddlerouter-commit-check`,
   `@puddleworks/puddlerouter-pr-check`) and four methods

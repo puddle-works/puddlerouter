@@ -5,11 +5,12 @@
 # a PR. It fails open too: a failed or timed-out run leaves no comment and
 # the job still passes.
 #
-# The organisation secret TYPESAFE_API_KEY is put in the repo's vault as
-# typesafe/TYPESAFE_API_KEY, like the publish secrets, so Jev can answer. A
-# pull request from a fork does not get org secrets: only the code checks run
-# (empty title or description, a title over 72 characters) and the job log
-# says so.
+# swamp needs the repo secrets SWAMP_API_KEY and SWAMP_SIGNIN_TOKEN to run
+# at all, as the publish job does. The organisation secret TYPESAFE_API_KEY
+# is put in the repo's vault as typesafe/TYPESAFE_API_KEY, like the publish
+# secrets, so Jev can answer. A pull request from a fork gets neither: only
+# the code checks run (empty title or description, a title over 72
+# characters) and the job log says so.
 #
 # Runs on opened and edited, once per pull request at a time.
 name: pr-check
@@ -25,6 +26,9 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-24.04
+    env:
+      SWAMP_API_KEY: ${{ secrets.SWAMP_API_KEY }}
+      SWAMP_SIGNIN_TOKEN: ${{ secrets.SWAMP_SIGNIN_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed

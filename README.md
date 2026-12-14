@@ -350,9 +350,11 @@ opens or its title or description is edited, it runs
 `@puddleworks/puddlerouter-pr-check` — the same code checks on the title and
 description, plus "is this pull request title descriptive: '…'?" and "does this
 pull request description say what changed and why: '…'?" — and posts the
-warnings as one PR comment. It never blocks the PR. It needs an organisation
-secret named `TYPESAFE_API_KEY` (the Jev key, as for the swamp publish
-secrets); without it the run posts the code checks only, and Jev's answer is
+warnings as one PR comment. It never blocks the PR. Running swamp in CI needs
+the repo secrets `SWAMP_API_KEY` and `SWAMP_SIGNIN_TOKEN` (the same two the
+publish dry run uses); answering with Jev needs an organisation secret named
+`TYPESAFE_API_KEY` (the Jev key, as for the swamp publish secrets). Without
+`TYPESAFE_API_KEY` the run posts the code checks only, and Jev's answer is
 skipped.
 
 Before either goes live, Jev's answers are scored against labelled examples in
