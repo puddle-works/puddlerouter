@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# puddlerouter: git commit-msg hook (issue #20).
+#
+# Checks the commit's subject line with the `@puddleworks/puddlerouter-commit-check`
+# swamp workflow: code checks the subject's length and its trailing full stop,
+# and Jev answers the router's decision question on whether it is a good
+# commit message. Advisory only: a confident no is printed as a warning and
+# the commit still happens. Nothing here can reject a commit.
+#
+# git passes this hook the message file's path, and only that path travels to
+# swamp: the workflow's `commitLoad` takes the subject from the file, ignoring
+# `#` comment lines and blank ones, as git's own cleanup does.
+#
+# Fails open: on any error or timeout the hook exits 0 without a word, so a
+# broken check never gets in the way of committing.
+#
+# Settings (environment):
+#   PUDDLEROUTER_COMMIT_CHECK=off  skip the check
+#   PUDDLEROUTER_REPO        swamp repo to run in (default ~/dev/puddlerouter)
+#   PUDDLEROUTER_COMMIT_TIMEOUT  seconds to wait for swamp (default 10)
+#   PUDDLEROUTER_SWAMP       swamp binary (default swamp; tests use a fake)
+#
+# Install: git config core.hooksPath hooks  (run in this repo), or copy this
+# file to .git/hooks/commit-msg in a repo whose PUDDLEROUTER_REPO can run the
+# workflow.
+
+set -u
+
+[ "${PUDDLEROUTER_COMMIT_CHECK:-on}" = off ] && exit 0
+msg="${1:-}"
+[ -n "$msg" ] && [ -f "$msg" ] || exit 0
+
+REPO="${PUDDLEROUTER_REPO:-$HOME/dev/puddlerouter}"
+LIMIT="${PUDDLEROUTER_COMMIT_TIMEOUT:-10}"
+SWAMP="${PUDDLEROUTER_SWAMP:-swamp}"
+command -v jq >/dev/null || exit 0
+command -v "$SWAMP" >/dev/null || exit 0
+
+out=$(mktemp "${TMPDIR:-/tmp}/puddlerouter-commit.XXXXXX") || exit 0
+case "$out" in
+  /*) ;;
+  *) exit 0 ;;
+esac
+deadline=$((SECONDS + LIMIT))
+
+# Runs swamp with its output in $out; gives up at the deadline.
+swamp_until_deadline() {
+  local left=$((deadline - SECONDS)) pid watch status
+  [ "$left" -gt 0 ] || return 1
+  "$SWAMP" "$@" > "$out" </dev/null 2>/dev/null &
+  pid=$!
+  ( sleep "$left"; kill "$pid" ) </dev/null >/dev/null 2>&1 &
+  watch=$!
+  wait "$pid"
+  status=$?
+  kill "$watch" 2>/dev/null
+  return "$status"
+}
+
+# The reply's warnings, one line each. A failed or timed-out run prints
+# nothing and lets the commit through.
+swamp_until_deadline workflow run @puddleworks/puddlerouter-commit-check \
+  --repo-dir "$REPO" --input "messageFile=$msg" --json || exit 0
+run_id=$(jq -r 'select(.status == "succeeded") | .id // empty' "$out") || exit 0
+[ -n "$run_id" ] || exit 0
+swamp_until_deadline workflow history outputs "$run_id" --repo-dir "$REPO" \
+  --json || exit 0
+# The outputs are keyed by step name; the reply step holds the commitReply.
+jq -r '.reply // {} | select(.action == "warn") | .text // empty' "$out" |
+  sed 's/^/commit-check: /' >&2
+exit 0
