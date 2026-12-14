@@ -1,0 +1,39 @@
+# Hand-labelled examples for the PR-title check (issue #20): ten pull request
+# titles, each with the answer a careful person would give to the question
+# the pr-check workflow asks.
+#
+# Score them with the decision-eval workflow before go-live:
+#   swamp workflow run puddlerouter-decision-eval \
+#     --input-file docs/route-eval/pr-titles.yaml
+# The check warns only; a title Jev cannot confidently call bad passes.
+turns:
+  - id: p01
+    text: "is this pull request title descriptive: 'Add commit message and pull request checks (issue #20)'?"
+    answer: "yes"
+  - id: p02
+    text: "is this pull request title descriptive: 'fix'?"
+    answer: "no"
+  - id: p03
+    text: "is this pull request title descriptive: 'puddlerouter: shadow-mode hook and load/reply methods'?"
+    answer: "yes"
+  - id: p04
+    text: "is this pull request title descriptive: 'Updates'?"
+    answer: "no"
+  - id: p05
+    text: "is this pull request title descriptive: 'Use the decision check on commit messages and pull requests'?"
+    answer: "yes"
+  - id: p06
+    text: "is this pull request title descriptive: 'wip'?"
+    answer: "no"
+  - id: p07
+    text: "is this pull request title descriptive: 'Extend the key check to raise one issue per outage'?"
+    answer: "yes"
+  - id: p08
+    text: "is this pull request title descriptive: 'misc fixes'?"
+    answer: "no"
+  - id: p09
+    text: "is this pull request title descriptive: 'Make the daily key check safe for adopters by default'?"
+    answer: "yes"
+  - id: p10
+    text: "is this pull request title descriptive: 'pr feedback'?"
+    answer: "no"

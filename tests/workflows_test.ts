@@ -672,3 +672,113 @@ Deno.test("puddlerouter-split runs split alone, from the turn file", async () =>
   ) as { workflows: string[] };
   assert(manifest.workflows.includes("workflow-puddlerouter-split.yaml"));
 });
+
+// Issue #20: the decision question asked on commit subjects and pull request
+// text, outside chat. The judge steps must ask exactly what the router's
+// decide step asks, so the scoring at 0.8 carries over.
+Deno.test("the commit and pull request checks ask Jev the decision question the decision eval scored", async () => {
+  const decide = await decisionQuestion("workflow-puddlerouter.yaml");
+  const judged: Array<[string, string[]]> = [
+    ["workflow-puddlerouter-commit-check.yaml", ["judge"]],
+    ["workflow-puddlerouter-pr-check.yaml", ["judgeTitle", "judgeDescription"]],
+  ];
+  for (const [file, names] of judged) {
+    for (const name of names) {
+      const step = await stepOf(file, name);
+      assertEquals(step.task.modelIdOrName, "jev");
+      assertEquals(step.task.methodName, "noul");
+      const { instructions, yes, no } = step.task.inputs as Record<
+        string,
+        string
+      >;
+      assertEquals({ instructions, yes, no }, decide, `${file} ${name}`);
+    }
+  }
+});
+
+Deno.test("the checks judge only what code cannot check, and a failed judge only loses the judgement", async () => {
+  const commit = await stepOf("workflow-puddlerouter-commit-check.yaml", "judge");
+  assertEquals(commit.allowFailure, true);
+  assertEquals(commit.guard, "${{ !steps.load.outputs.judgeable }}");
+  const pr = "workflow-puddlerouter-pr-check.yaml";
+  const title = await stepOf(pr, "judgeTitle");
+  assertEquals(title.allowFailure, true);
+  assertEquals(title.guard, "${{ !steps.load.outputs.titleJudgeable }}");
+  const description = await stepOf(pr, "judgeDescription");
+  assertEquals(description.allowFailure, true);
+  assertEquals(description.guard, "${{ !steps.load.outputs.descriptionJudgeable }}");
+});
+
+Deno.test("the checks' replies wait for their judges whatever happened and warn only", async () => {
+  const commit = await stepOf(
+    "workflow-puddlerouter-commit-check.yaml",
+    "reply",
+  );
+  assertEquals(commit.task.modelIdOrName, "puddlerouter");
+  assertEquals(commit.task.methodName, "commitReply");
+  assertEquals(commit.allowFailure, false);
+  assert(alwaysDep(commit, "judge"));
+  let inputs = commit.task.inputs as Record<string, string>;
+  assert(inputs.subject.includes("steps.load.outputs.subject"));
+  assert(inputs.warnings.includes("steps.load.outputs.warnings"));
+  assert(inputs.yes.includes("steps.judge.outputs.noul"));
+  assert(inputs.yes.includes("has(steps.judge)"));
+  assert(inputs.answerCutoff.includes("inputs.answerCutoff"));
+
+  const pr = await stepOf("workflow-puddlerouter-pr-check.yaml", "reply");
+  assertEquals(pr.task.modelIdOrName, "puddlerouter");
+  assertEquals(pr.task.methodName, "prReply");
+  assertEquals(pr.allowFailure, false);
+  assert(alwaysDep(pr, "judgeTitle"));
+  assert(alwaysDep(pr, "judgeDescription"));
+  inputs = pr.task.inputs as Record<string, string>;
+  assert(inputs.title.includes("steps.load.outputs.title"));
+  assert(inputs.description.includes("steps.load.outputs.description"));
+  assert(inputs.warnings.includes("steps.load.outputs.warnings"));
+  assert(inputs.titleYes.includes("steps.judgeTitle.outputs.noul"));
+  assert(inputs.titleYes.includes("has(steps.judgeTitle)"));
+  assert(inputs.descriptionYes.includes("steps.judgeDescription.outputs.noul"));
+  assert(inputs.descriptionYes.includes("has(steps.judgeDescription)"));
+  assert(inputs.answerCutoff.includes("inputs.answerCutoff"));
+});
+
+Deno.test("the check workflows ship under the collective, with their limits and their model file", async () => {
+  const shipped: Array<[string, string]> = [
+    [
+      "workflow-puddlerouter-commit-check.yaml",
+      "@puddleworks/puddlerouter-commit-check",
+    ],
+    ["workflow-puddlerouter-pr-check.yaml", "@puddleworks/puddlerouter-pr-check"],
+  ];
+  for (const [file, name] of shipped) {
+    const wf = await readYaml(`workflows/${file}`) as {
+      name: string;
+      tags: Record<string, string>;
+    };
+    assertEquals(wf.name, name);
+    assert(wf.tags.maxReruns && wf.tags.maxWallClock);
+  }
+  const manifest = await readYaml("manifest.yaml") as {
+    workflows: string[];
+    models: string[];
+  };
+  for (const [file] of shipped) assert(manifest.workflows.includes(file));
+  assert(manifest.models.includes("commit_check.ts"));
+});
+
+Deno.test("the checks take their text only as file paths, like the router's turn", async () => {
+  const commit = await stepOf(
+    "workflow-puddlerouter-commit-check.yaml",
+    "load",
+  );
+  assertEquals(commit.task.modelIdOrName, "puddlerouter");
+  assertEquals(commit.task.methodName, "commitLoad");
+  assertEquals(commit.task.inputs, { messageFile: "${{ inputs.messageFile }}" });
+  const pr = await stepOf("workflow-puddlerouter-pr-check.yaml", "load");
+  assertEquals(pr.task.modelIdOrName, "puddlerouter");
+  assertEquals(pr.task.methodName, "prLoad");
+  assertEquals(pr.task.inputs, {
+    titleFile: "${{ inputs.titleFile }}",
+    descriptionFile: "${{ inputs.descriptionFile }}",
+  });
+});

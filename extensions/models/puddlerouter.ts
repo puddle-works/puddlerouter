@@ -1197,7 +1197,7 @@ function resourceStore(context: MethodContext): Store {
 /** The model type: `load`, `alwaysLlm`, `recall`, `merged`, `search` and `reply`. */
 export const model = {
   type: "@puddleworks/puddlerouter",
-  version: "2026.12.10.1",
+  version: "2026.12.14.1",
   upgrades: [
     {
       toVersion: "2026.11.04.1",
@@ -1268,6 +1268,25 @@ export const model = {
         "'0 8 * * *' --input repo=owner/name), and PUDDLEROUTER_KEY_CHECK_REPO " +
         "does not affect it. Checked against swamp 20261211.005349.0, which " +
         "applies a trigger override's inputs to scheduled runs.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.14.1",
+      description:
+        "The decision check runs outside chat (issue #20): new methods " +
+        "commitLoad, commitReply, prLoad and prReply in commit_check.ts, " +
+        "two workflows (@puddleworks/puddlerouter-commit-check and " +
+        "@puddleworks/puddlerouter-pr-check), a git commit-msg hook " +
+        "(hooks/commit-msg) and a GitHub workflow " +
+        "(.github/workflows/pr-check.yml) that checks pull request titles " +
+        "and descriptions. Both warn only and fail open: a confident no from " +
+        "Jev never blocks a commit or a pull request, and a failed judge " +
+        "step leaves the code checks' warnings. No settings changed and the " +
+        "router's own routes and replies are unchanged. Known limit: the " +
+        "pull-request check needs the organisation secret TYPESAFE_API_KEY " +
+        "in the repo's vault as typesafe/TYPESAFE_API_KEY to ask Jev; " +
+        "without it only the code checks run. Each question has a labelled " +
+        "eval set in docs/route-eval/, to be scored at 0.8 before use.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],

@@ -1,0 +1,130 @@
+id: 30f58374-d1b9-4ab8-bb41-fde44f838ccb
+name: "@puddleworks/puddlerouter-pr-check"
+description: >-
+  Check one pull request's title and description, as the GitHub pr-check
+  workflow asks. load reads both from files (their paths only, never the
+  text) and code-checks them: an empty title or description, or a title over
+  72 characters. Unless a piece is empty or over 2,000 characters, judgeTitle
+  and judgeDescription each ask Jev the router's decision question on it, with
+  the same instructions as the decide step in workflow-puddlerouter.yaml.
+  reply stores the warnings and never blocks: a confident no only warns, and
+  a failed or skipped judge leaves the code checks' warnings and nothing
+  else. The instructions, yes and no here must stay the same as the decide
+  step in workflow-puddlerouter.yaml, and the questions are scored on the
+  labelled titles in docs/route-eval/pr-titles.yaml and descriptions in
+  docs/route-eval/pr-descriptions.yaml.
+version: 1
+tags:
+  maxReruns: "3"
+  maxWallClock: "1m"
+inputs:
+  type: object
+  properties:
+    titleFile:
+      type: string
+      description: Path of the file holding the pull request's title.
+    descriptionFile:
+      type: string
+      description: Path of the file holding the pull request's description.
+    answerCutoff:
+      type: number
+      default: 0.8
+      description: >-
+        Jev answers no at a yes probability at or below 1 minus this; in
+        between it is unsure and the check passes.
+  required: [titleFile, descriptionFile]
+jobs:
+  - name: main
+    description: load, judgeTitle, judgeDescription, reply.
+    dependsOn: []
+    weight: 0
+    steps:
+      - name: load
+        description: >-
+          Read the title and description files, code-check them and store
+          Jev's questions; store prCheck.
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+        task:
+          type: model_method
+          modelIdOrName: puddlerouter
+          methodName: prLoad
+          inputs:
+            titleFile: ${{ inputs.titleFile }}
+            descriptionFile: ${{ inputs.descriptionFile }}
+      - name: judgeTitle
+        description: >-
+          Ask Jev whether the title is descriptive, with the decide step's
+          instructions. Skipped when the title is empty or over 2,000
+          characters. A failure only loses the judgement.
+        dependsOn:
+          - step: load
+            condition:
+              type: succeeded
+        weight: 0
+        allowFailure: true
+        guard: "${{ !steps.load.outputs.titleJudgeable }}"
+        task:
+          type: model_method
+          modelIdOrName: jev
+          methodName: noul
+          inputs:
+            name: pr-title-check
+            state: ${{ steps.load.outputs.titleQuestion }}
+            instructions: >-
+              Answer the yes/no question asked in this request, judging only
+              the text given in it.
+            yes: The answer to the question is yes.
+            no: The answer to the question is no.
+      - name: judgeDescription
+        description: >-
+          Ask Jev whether the description says what changed and why, with the
+          decide step's instructions. Skipped when the description is empty
+          or over 2,000 characters. A failure only loses the judgement.
+        dependsOn:
+          - step: load
+            condition:
+              type: succeeded
+        weight: 0
+        allowFailure: true
+        guard: "${{ !steps.load.outputs.descriptionJudgeable }}"
+        task:
+          type: model_method
+          modelIdOrName: jev
+          methodName: noul
+          inputs:
+            name: pr-description-check
+            state: ${{ steps.load.outputs.descriptionQuestion }}
+            instructions: >-
+              Answer the yes/no question asked in this request, judging only
+              the text given in it.
+            yes: The answer to the question is yes.
+            no: The answer to the question is no.
+      - name: reply
+        description: >-
+          Store what the workflow comments: the code checks' warnings and
+          Jev's, warn only. Runs whether or not Jev answered.
+        dependsOn:
+          - step: load
+            condition:
+              type: succeeded
+          - step: judgeTitle
+            condition:
+              type: always
+          - step: judgeDescription
+            condition:
+              type: always
+        weight: 0
+        allowFailure: false
+        task:
+          type: model_method
+          modelIdOrName: puddlerouter
+          methodName: prReply
+          inputs:
+            title: ${{ steps.load.outputs.title }}
+            description: ${{ steps.load.outputs.description }}
+            warnings: ${{ steps.load.outputs.warnings }}
+            titleYes: "${{ has(steps.judgeTitle) && has(steps.judgeTitle.outputs) ? steps.judgeTitle.outputs.noul : null }}"
+            descriptionYes: "${{ has(steps.judgeDescription) && has(steps.judgeDescription.outputs) ? steps.judgeDescription.outputs.noul : null }}"
+            answerCutoff: ${{ inputs.answerCutoff }}

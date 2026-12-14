@@ -1,0 +1,82 @@
+# Checks a pull request's title and description with the
+# @puddleworks/puddlerouter-pr-check swamp workflow (issue #20). Advisory
+# only: when the workflow's reply warns, the job comments the warnings on
+# the pull request and still passes, so a confident no from Jev never blocks
+# a PR. It fails open too: a failed or timed-out run leaves no comment and
+# the job still passes.
+#
+# swamp needs the repo secrets SWAMP_API_KEY and SWAMP_SIGNIN_TOKEN to run
+# at all, as the publish job does. The organisation secret TYPESAFE_API_KEY
+# is put in the repo's vault as typesafe/TYPESAFE_API_KEY, like the publish
+# secrets, so Jev can answer. A pull request from a fork gets neither: only
+# the code checks run (empty title or description, a title over 72
+# characters) and the job log says so.
+#
+# Runs on opened and edited, once per pull request at a time.
+name: pr-check
+on:
+  pull_request:
+    types: [opened, edited]
+permissions:
+  contents: read
+  pull-requests: write
+concurrency:
+  group: pr-check-${{ github.event.number }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    env:
+      SWAMP_API_KEY: ${{ secrets.SWAMP_API_KEY }}
+      SWAMP_SIGNIN_TOKEN: ${{ secrets.SWAMP_SIGNIN_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed
+        with:
+          deno-version: 2.9.7
+      - name: Install swamp
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          export PATH="$HOME/.local/bin:$PATH"
+          curl -fsSL https://swamp-club.com/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          swamp version
+      - name: Restore the pinned model types
+        run: swamp extension install
+      - name: Check the title and description
+        env:
+          PR_NUMBER: ${{ github.event.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body || '' }}
+          TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          title=$(mktemp)
+          body=$(mktemp)
+          out=$(mktemp)
+          comment=$(mktemp)
+          printf '%s' "$PR_TITLE" > "$title"
+          printf '%s' "$PR_BODY" > "$body"
+          if [ -n "$TYPESAFE_API_KEY" ]; then
+            printf '%s' "$TYPESAFE_API_KEY" | swamp vault put typesafe TYPESAFE_API_KEY
+          else
+            echo "TYPESAFE_API_KEY is not set, so Jev is skipped and only the code checks run."
+          fi
+          run_id=$(swamp workflow run @puddleworks/puddlerouter-pr-check \
+            --input "titleFile=$title" --input "descriptionFile=$body" --json |
+            jq -r 'select(.status == "succeeded") | .id // empty') || run_id=
+          if [ -n "$run_id" ]; then
+            swamp workflow history outputs "$run_id" --json > "$out" || true
+          fi
+          # The outputs are keyed by step name; the reply step holds the prReply.
+          if jq -e '.reply.action == "warn"' "$out" >/dev/null 2>&1; then
+            {
+              echo "The puddlerouter pull-request check advises:"
+              echo
+              jq -r '.reply.text' "$out" | sed 's/^/- /'
+              echo
+              echo "Advisory only — nothing is blocked."
+            } > "$comment"
+            gh pr comment "$PR_NUMBER" --body-file "$comment"
+          fi

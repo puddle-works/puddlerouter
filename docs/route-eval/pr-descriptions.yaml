@@ -1,0 +1,40 @@
+# Hand-labelled examples for the PR-description check (issue #20): ten pull
+# request descriptions, each with the answer a careful person would give to
+# the question the pr-check workflow asks. A description that says what
+# changed but not why is not enough.
+#
+# Score them with the decision-eval workflow before go-live:
+#   swamp workflow run puddlerouter-decision-eval \
+#     --input-file docs/route-eval/pr-descriptions.yaml
+# The check warns only; a description Jev cannot confidently call bad passes.
+turns:
+  - id: d01
+    text: "does this pull request description say what changed and why: 'Adds a commit-msg hook and a GitHub workflow that check commit subjects and PR titles with Jev, warning only, because the shadow week showed the decision check is used outside chat. Closes #20.'?"
+    answer: "yes"
+  - id: d02
+    text: "does this pull request description say what changed and why: 'See the commit messages.'?"
+    answer: "no"
+  - id: d03
+    text: "does this pull request description say what changed and why: 'The shadow week had no decision turns, so the same yes/no check now also runs outside chat: a commit-msg hook and a pull-request check, both advisory and fail-open, with a labelled eval set per question scored at 0.8 before use.'?"
+    answer: "yes"
+  - id: d04
+    text: "does this pull request description say what changed and why: 'fixes'?"
+    answer: "no"
+  - id: d05
+    text: "does this pull request description say what changed and why: 'Adds tests.'?"
+    answer: "no"
+  - id: d06
+    text: "does this pull request description say what changed and why: 'as discussed'?"
+    answer: "no"
+  - id: d07
+    text: "does this pull request description say what changed and why: 'The route cache now expires after 7 days instead of 30, because the shadow week showed routes go stale; recall reads the new lifetime and the reply says when an answer came from the cache.'?"
+    answer: "yes"
+  - id: d08
+    text: "does this pull request description say what changed and why: 'n/a'?"
+    answer: "no"
+  - id: d09
+    text: "does this pull request description say what changed and why: 'Explains in the README how to install the commit hook with core.hooksPath, because adopters had no way to find it, and documents the pull request check and its org secret.'?"
+    answer: "yes"
+  - id: d10
+    text: "does this pull request description say what changed and why: 'updates'?"
+    answer: "no"

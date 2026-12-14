@@ -1,0 +1,96 @@
+id: 37eac771-58f8-4a97-9e29-9959e7d65564
+name: "@puddleworks/puddlerouter-commit-check"
+description: >-
+  Check one commit message's subject line, as the commit-msg hook asks. load
+  reads the message from the file git passes (its path only, never the text)
+  and code-checks the subject: empty, over 72 characters, or ending in a full
+  stop. Unless the subject is empty or over 2,000 characters, judge asks Jev
+  the router's decision question on whether it is a good commit message,
+  with the same instructions as the decide step in workflow-puddlerouter.yaml.
+  reply stores the warnings and never blocks: a confident no only warns, and
+  a failed or skipped judge leaves the code checks' warnings and nothing else.
+  The instructions, yes and no here must stay the same as the decide step in
+  workflow-puddlerouter.yaml, and the question is scored on the labelled
+  subjects in docs/route-eval/commit-subjects.yaml.
+version: 1
+tags:
+  maxReruns: "3"
+  maxWallClock: "1m"
+inputs:
+  type: object
+  properties:
+    messageFile:
+      type: string
+      description: Path of the file holding the commit message, as git passed it to the hook.
+    answerCutoff:
+      type: number
+      default: 0.8
+      description: >-
+        Jev answers no at a yes probability at or below 1 minus this; in
+        between it is unsure and the check passes.
+  required: [messageFile]
+jobs:
+  - name: main
+    description: load, judge, reply.
+    dependsOn: []
+    weight: 0
+    steps:
+      - name: load
+        description: >-
+          Read the commit message file, take its subject (ignoring # comment
+          lines), code-check it and store Jev's question; store commitCheck.
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+        task:
+          type: model_method
+          modelIdOrName: puddlerouter
+          methodName: commitLoad
+          inputs:
+            messageFile: ${{ inputs.messageFile }}
+      - name: judge
+        description: >-
+          Ask Jev whether the subject is a good commit message, with the
+          decide step's instructions. Skipped when the subject is empty or
+          over 2,000 characters. A failure only loses the judgement.
+        dependsOn:
+          - step: load
+            condition:
+              type: succeeded
+        weight: 0
+        allowFailure: true
+        guard: "${{ !steps.load.outputs.judgeable }}"
+        task:
+          type: model_method
+          modelIdOrName: jev
+          methodName: noul
+          inputs:
+            name: commit-check
+            state: ${{ steps.load.outputs.question }}
+            instructions: >-
+              Answer the yes/no question asked in this request, judging only
+              the text given in it.
+            yes: The answer to the question is yes.
+            no: The answer to the question is no.
+      - name: reply
+        description: >-
+          Store what the hook prints: the code checks' warnings and Jev's,
+          warn only. Runs whether or not Jev answered.
+        dependsOn:
+          - step: load
+            condition:
+              type: succeeded
+          - step: judge
+            condition:
+              type: always
+        weight: 0
+        allowFailure: false
+        task:
+          type: model_method
+          modelIdOrName: puddlerouter
+          methodName: commitReply
+          inputs:
+            subject: ${{ steps.load.outputs.subject }}
+            warnings: ${{ steps.load.outputs.warnings }}
+            yes: "${{ has(steps.judge) && has(steps.judge.outputs) ? steps.judge.outputs.noul : null }}"
+            answerCutoff: ${{ inputs.answerCutoff }}
