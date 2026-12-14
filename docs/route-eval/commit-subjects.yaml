@@ -1,0 +1,39 @@
+# Hand-labelled examples for the commit-subject check (issue #20): ten commit
+# subjects, each with the answer a careful person would give to the question
+# the commit-check workflow asks.
+#
+# Score them with the decision-eval workflow before go-live:
+#   swamp workflow run puddlerouter-decision-eval \
+#     --input-file docs/route-eval/commit-subjects.yaml
+# The check warns only; a subject Jev cannot confidently call bad passes.
+turns:
+  - id: c01
+    text: "is this a good commit message: 'fix stuff'?"
+    answer: "no"
+  - id: c02
+    text: "is this a good commit message: 'Add a commit-msg hook that asks Jev about the subject line'?"
+    answer: "yes"
+  - id: c03
+    text: "is this a good commit message: 'Fixed the crash when the turn file was removed early'?"
+    answer: "no"
+  - id: c04
+    text: "is this a good commit message: 'update'?"
+    answer: "no"
+  - id: c05
+    text: "is this a good commit message: 'Refactor reply so a cached answer is reused on a repeat turn'?"
+    answer: "yes"
+  - id: c06
+    text: "is this a good commit message: 'changes to the search step'?"
+    answer: "no"
+  - id: c07
+    text: "is this a good commit message: 'Remove the trailing full stop from commit subjects'?"
+    answer: "yes"
+  - id: c08
+    text: "is this a good commit message: 'Fix the race between the split log and the reply'?"
+    answer: "yes"
+  - id: c09
+    text: "is this a good commit message: 'Some updates to various files.'?"
+    answer: "no"
+  - id: c10
+    text: "is this a good commit message: 'Updating the README to document the new hook'?"
+    answer: "no"
