@@ -1208,3 +1208,101 @@ gone afterwards.
 or a recipe while the whole turn went to Claude, then decide whether to build
 the live version.
 
+
+## Commit messages and pull requests (issue #20)
+
+#20 asked for a second and third use of the router's yes/no check: Jev advises
+on a commit message at `git commit` and on a pull request's title and
+description when it opens or is edited. Mark decided how on 14 December
+(RH1 to RH5, recorded in ADR 0003): both checks live in this repo, the PR check
+reads the organisation secret `TYPESAFE_API_KEY`, a confident "no" only warns,
+the labelled examples and tests are written now and Jev is scored before
+go-live, and the release is 2026.12.14.1.
+
+### Decisions
+
+- **Warn only, everywhere (RH3a).** `hooks/commit-msg` always exits 0: code
+  checks and Jev's answer print as `commit-check: …` lines on stderr and the
+  commit goes through. The GitHub workflow
+  `.github/workflows/pr-check.yml` posts the warnings as one PR comment and
+  its job can never block the PR. A "no" at 0.8 confidence or above warns;
+  anything less says nothing. This is the same `answerCutoff` the router's
+  `decide` step uses, but the reply only ever warns.
+- **Fail open, everywhere.** The hook follows the chat hook's pattern: a
+  deadline kills a stuck `swamp`, any error is quiet, exit 0. In the PR
+  workflow each judge step has `allowFailure: true` and the reply step runs
+  `always`, so a judge with no key (a 401), a timeout or a crash leaves the
+  code checks' warnings and nothing else. Verified live: a run with a wrong
+  key stored the code-check warnings with no error surfaced.
+- **The same question, byte for byte.** `commitQuestion` composes
+  `is this a good commit message: 'X'?` and `prTitleQuestion` /
+  `prDescriptionQuestion` the PR equivalents; all three feed
+  `decisionAnswer`, the same `noul` call with the same instructions, `yes`
+  and `no` as the router's `decide` step. Tests fail if those strings drift
+  from `workflow-puddlerouter.yaml`. The state Jev sees is the composed
+  question, as for a chat turn.
+- **Code checks before Jev.** `commitLoad` and `prLoad` check plain rules
+  without a key: an empty subject, title or description; a subject or title
+  over 72 characters; a trailing full stop on the subject. A text over 2,000
+  characters sets `judgeable: false`, so Jev is skipped and only the code
+  checks warn, matching the chat hook's turn cap. `judgeable: false` also
+  guards the judge steps in CEL, and a guarded judge leaves no output the
+  reply could read (the reply step checks `has(steps.…)`).
+- **No turn text in inputs (RH2a).** The hook passes the commit-message file
+  git gives it; the PR workflow writes the title and body to temp files. Only
+  paths go into `--input`, never text, as for chat turns. The PR workflow
+  takes the key from the organisation secret `TYPESAFE_API_KEY`, puts it in
+  the repo's swamp vault as `typesafe TYPESAFE_API_KEY`, and the judges run
+  without it if it is missing — the comment then holds the code checks only.
+  The secret's existence is unverified from here (the GitHub API answers
+  403); Mark adds it if it is absent.
+- **Workflows of the extension.** `@puddleworks/puddlerouter-commit-check`
+  and `@puddleworks/puddlerouter-pr-check` ship with the extension, named
+  after it, tagged `maxReruns: 3` and `maxWallClock: 1m`. Both store their
+  reply in the step named `reply`, and the hook and the CI read
+  `swamp workflow history outputs` keyed by **step name** (`.reply`), not
+  resource name — found by running the real workflow, not the fake swamp.
+- **Eval sets (RH4a).** `docs/route-eval/commit-subjects.yaml`,
+  `pr-titles.yaml` and `pr-descriptions.yaml` hold ten labelled examples
+  each, five yes and five no, in the shape `puddlerouter-decision-eval`
+  already scores (issue #53's set):
+
+  ```sh
+  swamp workflow run puddlerouter-decision-eval \
+    --input-file docs/route-eval/commit-subjects.yaml
+  ```
+
+  Go-live needs 0.8 or better on each; that scoring needs a Jev key and is
+  Mark's, or a keyed thread's, to run.
+
+### End to end (real swamp, this repo)
+
+No Jev key works in this sandbox, so every live run below also proves the
+fail-open path; the warn-on-"no" and silent-on-"yes" replies are covered by
+the tests' fake Jev, and Mark's pre-go-live scoring (RH4a) is the live proof.
+
+| Check | Run | Result |
+|---|---|---|
+| commit-check workflow, no key | a subject Jev never sees | judge failed `secret_reference_unavailable` as `allowFailure`; run succeeded; reply warned with the code checks only |
+| pr-check workflow, empty description | vague title, no description | `descriptionJudgeable: false` guard skipped `judgeDescription`; reply warned on the empty description |
+| pr-check workflow, wrong key | a vault key that answers 401 | both judges failed `allowFailure`; reply carried the code checks only, no error surfaced |
+| commit-msg hook | `bash hooks/commit-msg <file>`, real swamp | printed `commit-check: the subject ends with a full stop`; exit 0 |
+| commit-msg hook, good subject | as above | no output; exit 0 |
+
+The one gap: proving git itself calls the hook under
+`core.hooksPath` was blocked by the sandbox's guardrail
+(`overriding core.hooksPath skips git hooks, like --no-verify`), and the rule
+is to stop, not to retry another way. Everything but git's own plumbing is
+verified above, so what remains unproven is only that git invokes
+`hooks/commit-msg` with the message file as `$1`.
+
+### Publish
+
+2026.12.14.1 (RH5a) adds `commit_check.ts` to the manifest's models, both
+workflows to its workflows list, and an `upgrades` entry recording the
+feature and the missing-secret limit. CI's publish job on the PR for this
+step is expected to fail until the review report for 2026.12.14.1 exists
+(review reports are bound to the version's content hash and are committed
+with the version they review, as #67 did); that report is part of Mark's
+release flow, not this PR. If the release slips past 14 December, Mark
+re-dates the version at publish.

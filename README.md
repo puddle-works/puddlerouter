@@ -320,6 +320,47 @@ new one is raised only after the key has worked again. The workflow's daily
 swamp workflow run @puddleworks/puddlerouter-key-check --input repo=owner/name
 ```
 
+## Commit-message and pull-request checks (issue #20)
+
+The same Jev check that answers yes/no turns now also advises on commit
+messages and pull requests, outside chat. **It only ever warns**: nothing it
+says blocks a commit or a PR, and any error, missing key or timeout is silent
+so your work is never held up.
+
+The commit check is a git `commit-msg` hook, `hooks/commit-msg`, in this repo.
+Install it where you develop:
+
+```sh
+cd ~/dev/puddlerouter
+git config core.hooksPath hooks
+```
+
+Then every `git commit` there sends the subject to
+`@puddleworks/puddlerouter-commit-check`, which adds plain code checks of its
+own (an empty subject, a subject over 72 characters, a trailing full stop)
+and asks Jev "is this a good commit message: '…'?". Warnings print on the
+terminal as `commit-check: …` lines while the commit goes through anyway. A
+subject over 2,000 characters skips Jev. Set `PUDDLEROUTER_COMMIT_CHECK=off`
+to skip it, `PUDDLEROUTER_REPO` (default `~/dev/puddlerouter`) and
+`PUDDLEROUTER_COMMIT_TIMEOUT` (default 10 s) as for the chat hook.
+
+The pull-request check is the GitHub workflow
+[`.github/workflows/pr-check.yml`](.github/workflows/pr-check.yml). When a PR
+opens or its title or description is edited, it runs
+`@puddleworks/puddlerouter-pr-check` — the same code checks on the title and
+description, plus "is this pull request title descriptive: '…'?" and "does this
+pull request description say what changed and why: '…'?" — and posts the
+warnings as one PR comment. It never blocks the PR. It needs an organisation
+secret named `TYPESAFE_API_KEY` (the Jev key, as for the swamp publish
+secrets); without it the run posts the code checks only, and Jev's answer is
+skipped.
+
+Before either goes live, Jev's answers are scored against labelled examples in
+[`docs/route-eval/`](docs/route-eval/) (`commit-subjects.yaml`,
+`pr-titles.yaml`, `pr-descriptions.yaml`); each file's header names its
+command. A confident "no" is kept only if Jev scores at least 0.8, and even
+then it stays a warning.
+
 ## Set up
 
 The runtime repo is the clone at `~/dev/puddlerouter`.
