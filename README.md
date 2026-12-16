@@ -372,7 +372,7 @@ not in the extension, so keep this clone for `hooks/puddlerouter.sh`.
 ```sh
 mkdir ~/dev/puddleworks-desk && cd ~/dev/puddleworks-desk
 swamp repo init .
-swamp extension pull @puddleworks/recipes --channel beta   # on the beta channel for now
+swamp extension pull @puddleworks/recipes
 swamp extension pull @puddleworks/puddlerouter   # also pulls @puddleworks/capture, @swamp/git, @webframp/github
 swamp extension pull @swamp/typesafe-ai          # Jev
 swamp vault create local_encryption typesafe

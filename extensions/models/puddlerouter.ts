@@ -1197,7 +1197,7 @@ function resourceStore(context: MethodContext): Store {
 /** The model type: `load`, `alwaysLlm`, `recall`, `merged`, `search` and `reply`. */
 export const model = {
   type: "@puddleworks/puddlerouter",
-  version: "2026.12.10.1",
+  version: "2026.12.16.1",
   upgrades: [
     {
       toVersion: "2026.11.04.1",
@@ -1268,6 +1268,12 @@ export const model = {
         "'0 8 * * *' --input repo=owner/name), and PUDDLEROUTER_KEY_CHECK_REPO " +
         "does not affect it. Checked against swamp 20261211.005349.0, which " +
         "applies a trigger override's inputs to scheduled runs.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.16.1",
+      description:
+        "The README pulls @puddleworks/recipes from the stable channel, where it is now newer than beta. No settings or behaviour changed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
