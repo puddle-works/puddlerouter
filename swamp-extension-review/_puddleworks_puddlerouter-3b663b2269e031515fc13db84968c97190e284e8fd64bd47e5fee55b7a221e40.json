@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/puddlerouter",
+  "version": "2026.12.16.1",
+  "reviewedAt": "2026-12-16T21:36:00Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "No code change; the Jev key is read with vault.get."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "Unchanged since 2026.12.10.1."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "Unchanged; the diff adds only a pass-through upgrade entry."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "make test: 97 passed; version_test.ts ties the manifest version, model.version and the last upgrade together."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "Unchanged since 2026.12.10.1."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "Unchanged. Checked live: recipes stable is 2026.11.27.1 and beta 2026.11.04.2, so pulling stable is correct and meets the README's 2026.11.10.1 minimum."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Unchanged since 2026.12.10.1."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "Placeholders only (example.com, owner/name); the loopback 127.0.0.1 links were accepted in the previous review and are unchanged."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "No schema change."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "No spec change."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "na",
+      "note": "Not a lifecycle model."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "pass",
+      "note": "Unchanged since 2026.12.10.1."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "Unchanged since 2026.12.10.1."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "Unchanged since 2026.12.10.1."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "pass",
+      "note": "manifest and model.version are 2026.12.16.1; the new upgrade entry returns the settings unchanged, since no global argument changed."
+    }
+  ]
+}
