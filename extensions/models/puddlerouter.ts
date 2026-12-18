@@ -1441,7 +1441,7 @@ export const model = {
         });
         if (!context.queryData) throw new Error("queryData is not available");
         const records = await context.queryData(
-          'modelType == "@puddleworks/puddlerouter" && name == "reply" && version >= 0',
+          'modelType == "@puddleworks/puddlerouter" && specName == "reply" && name == "reply" && version >= 0',
         );
         const stats = {
           ...summariseReplies(records, args.days),

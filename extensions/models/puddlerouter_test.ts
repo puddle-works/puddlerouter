@@ -2080,7 +2080,7 @@ Deno.test("stats reads every stored reply and stores one stats instance", async 
   } as unknown as Parameters<typeof model.methods.stats.execute>[1]);
   // version >= 0 asks for every version, not only the latest reply.
   assertEquals(asked, [
-    'modelType == "@puddleworks/puddlerouter" && name == "reply" && version >= 0',
+    'modelType == "@puddleworks/puddlerouter" && specName == "reply" && name == "reply" && version >= 0',
   ]);
   // stats-by-route is the name the shadow-stats recipe reads; an older
   // puddlerouter writes no such instance, so that recipe fails there.
