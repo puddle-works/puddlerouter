@@ -16,20 +16,20 @@ jobs:
       - run: deno test --allow-read --allow-write extensions/models/
       - run: deno test --allow-read --allow-write --allow-run --allow-env hooks/ tests/
   contracts:
-    uses: puddle-works/puddle-tooling/.github/workflows/contracts-check.yml@v0.1.1
+    uses: puddle-works/puddle-tooling/.github/workflows/contracts-check.yml@74f69e32e79bf305b694dc22d6c44399af11574c
     with:
-      tooling-ref: v0.1.1
+      tooling-ref: 74f69e32e79bf305b694dc22d6c44399af11574c
   guardrails:
-    uses: puddle-works/puddle-tooling/.github/workflows/guardrails-check.yml@v0.1.1
+    uses: puddle-works/puddle-tooling/.github/workflows/guardrails-check.yml@74f69e32e79bf305b694dc22d6c44399af11574c
     with:
-      tooling-ref: v0.1.1
+      tooling-ref: 74f69e32e79bf305b694dc22d6c44399af11574c
   publish:
-    uses: puddle-works/puddle-tooling/.github/workflows/publish.yml@v0.1.1
+    uses: puddle-works/puddle-tooling/.github/workflows/publish.yml@74f69e32e79bf305b694dc22d6c44399af11574c
     with:
       visibility: public # must equal visibility: in manifest.yaml
       dry-run: true # false pushes
       tests: deno test --allow-read --allow-write extensions/models/
-      tooling-ref: v0.1.1
+      tooling-ref: 74f69e32e79bf305b694dc22d6c44399af11574c
     secrets:
       SWAMP_API_KEY: ${{ secrets.SWAMP_API_KEY }}
       SWAMP_SIGNIN_TOKEN: ${{ secrets.SWAMP_SIGNIN_TOKEN }}
