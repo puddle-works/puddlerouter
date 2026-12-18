@@ -30,6 +30,7 @@ import {
   splitTurn,
   type Store,
   summariseReplies,
+  BLANK_ROUTE,
   withRecall,
 } from "./puddlerouter.ts";
 
@@ -2017,6 +2018,12 @@ Deno.test("summariseReplies counts a window's turns, routes and actions", () => 
   assertEquals(s.turns, 5);
   assertEquals(s.since, "2026-11-03T12:00:00.000Z");
   assertEquals(s.routeSplit, "llm 2, capture 1, decision 1, deterministic 1");
+  assertEquals(s.routes, [
+    { route: "llm", turns: 2 },
+    { route: "capture", turns: 1 },
+    { route: "decision", turns: 1 },
+    { route: "deterministic", turns: 1 },
+  ]);
   assertEquals(s.actionSplit, "block 3, hint 1, pass 1");
   assertEquals(s.modeSplit, "shadow 3, live 2");
   assertEquals(s.recipeTurns, 1);
@@ -2032,6 +2039,33 @@ Deno.test("summariseReplies says none for an empty window", () => {
     [s.turns, s.routeSplit, s.actionSplit, s.medianMs, s.delay],
     [0, "none", "none", null, "no timings"],
   );
+  assertEquals(s.routes, []);
+});
+
+// Capture request #15: the recipe shows its empty answer when routes is
+// empty, so routes must be empty exactly when no reply was counted.
+Deno.test("routes is empty only when no turn was counted, and keeps blank routes", () => {
+  const blank = [
+    replyAt("2026-11-10T10:00:00.000Z", { route: "" }),
+    replyAt("2026-11-10T09:00:00.000Z", { route: "" }),
+    replyAt("2026-11-09T10:00:00.000Z", {}),
+  ];
+  const s = summariseReplies(blank, 7, STATS_NOW);
+  assertEquals(s.turns, 3);
+  assertEquals(s.routes, [
+    { route: BLANK_ROUTE, turns: 2 },
+    { route: "llm", turns: 1 },
+  ]);
+  // Only blank routes: still counted, so the list is not empty.
+  const onlyBlank = summariseReplies(blank.slice(0, 1), 7, STATS_NOW);
+  assertEquals([onlyBlank.turns, onlyBlank.routes.length], [1, 1]);
+  for (const days of [1, 3, 7, 14]) {
+    for (const now of [STATS_NOW, new Date("2026-12-01T00:00:00Z")]) {
+      const t = summariseReplies([...STATS_REPLIES, ...blank], days, now);
+      assertEquals(t.routes.length === 0, t.turns === 0, `${days} ${now}`);
+      assertEquals(t.routes.reduce((n, r) => n + r.turns, 0), t.turns);
+    }
+  }
 });
 
 Deno.test("stats reads every stored reply and stores one stats instance", async () => {
@@ -2048,7 +2082,13 @@ Deno.test("stats reads every stored reply and stores one stats instance", async 
   assertEquals(asked, [
     'modelType == "@puddleworks/puddlerouter" && name == "reply" && version >= 0',
   ]);
-  assertEquals(w.map((x) => [x.spec, x.name]), [["stats", "stats"]]);
+  // stats-by-route is the name the shadow-stats recipe reads; an older
+  // puddlerouter writes no such instance, so that recipe fails there.
+  assertEquals(w.map((x) => [x.spec, x.name]), [
+    ["stats", "stats"],
+    ["stats", "stats-by-route"],
+  ]);
+  assertEquals(w[1].data, w[0].data);
   assertEquals(w[0].data.days, 7);
   assertEquals(typeof w[0].data.turns, "number");
   await assertRejects(() =>

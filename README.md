@@ -156,6 +156,14 @@ rest still applies.
   totals for the last seven days through puddlerouter's read-only `stats`
   method: the same counts as the totals query in
   [Read the shadow log](#read-the-shadow-log).
+  `stats` also stores the turns per route as a list, `routes`, empty only
+  when the window has no turns, and writes the totals a second time as the
+  `stats-by-route` instance. The `puddlerouter-shadow-stats` recipe in
+  [`@puddleworks/recipes-external`](https://github.com/puddle-works/recipes-external)
+  reads that instance to answer "puddlerouter shadow stats" and "show me the
+  stats for shadow running puddlerouter"; with a puddlerouter older than
+  2026.12.18.1 it fails with "no stats-by-route data" rather than claiming
+  there were no turns.
 - `requester:` the email of the person this repo routes turns for. Capture
   requests are logged as theirs, with Intake Bot recorded as the account that
   logged them. They must be in Capture's people list: if not, Capture refuses

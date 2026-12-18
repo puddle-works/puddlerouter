@@ -380,6 +380,12 @@ export const StatsSchema = z.object({
   turns: z.number().int(),
   /** Turns per route, most first, as "llm 2, capture 1". */
   routeSplit: z.string(),
+  /**
+   * The same counts as a list, for a recipe's `each` (Capture request #15).
+   * Empty exactly when `turns` is 0; a reply with a blank route counts as
+   * BLANK_ROUTE, so the counts always add up to `turns`.
+   */
+  routes: z.array(z.object({ route: z.string(), turns: z.number().int() })),
   /** What each turn did (live) or would do (shadow): "block 3, pass 1". */
   actionSplit: z.string(),
   modeSplit: z.string(),
@@ -393,12 +399,18 @@ export const StatsSchema = z.object({
 /** One `stats` record. */
 export type Stats = z.infer<typeof StatsSchema>;
 
-function tally(values: string[]): string {
+/** How a reply with a blank route is listed in `routes`. */
+export const BLANK_ROUTE = "(no route)";
+
+/** Each value with how often it occurs, most first, then by name. */
+function counted(values: string[]): Array<[string, number]> {
   const counts = new Map<string, number>();
   for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
-  const rows = [...counts].sort((a, b) =>
-    b[1] - a[1] || (a[0] < b[0] ? -1 : 1)
-  );
+  return [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+}
+
+function tally(values: string[]): string {
+  const rows = counted(values);
   return rows.length ? rows.map(([k, n]) => `${k} ${n}`).join(", ") : "none";
 }
 
@@ -429,6 +441,9 @@ export function summariseReplies(
     since: since.toISOString(),
     turns: replies.length,
     routeSplit: tally(replies.map((r) => r.route)),
+    routes: counted(replies.map((r) => r.route || BLANK_ROUTE)).map((
+      [route, turns],
+    ) => ({ route, turns })),
     actionSplit: tally(
       replies.map((r) => r.mode === "live" ? r.action : r.wouldAction),
     ),
@@ -1197,7 +1212,7 @@ function resourceStore(context: MethodContext): Store {
 /** The model type: `load`, `alwaysLlm`, `recall`, `merged`, `search` and `reply`. */
 export const model = {
   type: "@puddleworks/puddlerouter",
-  version: "2026.12.16.1",
+  version: "2026.12.18.1",
   upgrades: [
     {
       toVersion: "2026.11.04.1",
@@ -1274,6 +1289,12 @@ export const model = {
       toVersion: "2026.12.16.1",
       description:
         "The README pulls @puddleworks/recipes from the stable channel, where it is now newer than beta. No settings or behaviour changed.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.18.1",
+      description:
+        "stats also stores turns per route as a list (routes), and writes the same totals a second time as the stats-by-route instance, for the shadow-stats recipe in @puddleworks/recipes-external (Capture request #15). No settings changed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],
@@ -1427,11 +1448,19 @@ export const model = {
           countedAt: new Date().toISOString(),
         };
         const handle = await context.writeResource("stats", "stats", stats);
+        // The same totals under a name only this version writes, so a recipe
+        // that lists `routes` fails ("no stats-by-route data") against an
+        // older puddlerouter instead of reading a missing list as no turns.
+        const byRoute = await context.writeResource(
+          "stats",
+          "stats-by-route",
+          stats,
+        );
         context.logger.info("Counted {turns} turns over {days} days", {
           turns: stats.turns,
           days: args.days,
         });
-        return { dataHandles: [handle] };
+        return { dataHandles: [handle, byRoute] };
       },
     },
     split: {
