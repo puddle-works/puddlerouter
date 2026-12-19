@@ -315,17 +315,30 @@ only in swamp's run history. puddle-works' own setup sets it to
 is de-duplicated per outage: its key counts the checks that have passed, so a
 new one is raised only after the key has worked again. The workflow's daily
 `0 8 * * *` schedule only fires under `swamp serve`. Scheduled runs do not
-receive the hook's environment variable, so set a trigger override in the
-runtime repo too, using a repo you own:
+receive the hook's environment variable, so they need a trigger override in
+the runtime repo too. First inspect the current trigger:
+
+```sh
+swamp workflow trigger get @puddleworks/puddlerouter-key-check
+```
+
+Before starting `swamp serve`, set the override in the runtime repo. This
+example keeps the stock `0 8 * * *` schedule; replace `owner/name` with a
+repo you own:
 
 ```sh
 swamp workflow trigger set @puddleworks/puddlerouter-key-check \
   --schedule "0 8 * * *" --input repo=owner/name
 ```
 
-The override replaces the schedule as well as setting the input, so repeat
-the cron expression. Without the override a failed scheduled check raises no
-issue and appears only in swamp's run history. To check by hand:
+`trigger set` replaces the entire existing override. If yours has a custom
+schedule, time zone, inputs or catch-up policy, include the settings you want
+to keep in the command (see `swamp workflow trigger set --help`). If serve is
+already running, add `--server <serve-address>` to both commands to inspect
+and update that instance. A local `trigger set` alone only writes the config;
+the running scheduler keeps its old settings until serve reloads. Without a
+repo input a failed scheduled check raises no issue and appears only in
+swamp's run history. To check by hand:
 
 ```sh
 swamp workflow run @puddleworks/puddlerouter-key-check --input repo=owner/name
@@ -374,15 +387,17 @@ to log it straight in Capture without asking Jev (see
 [Capture requests](#capture-requests)).
 
 If you run `swamp serve`, set the scheduled check's repo separately in the
-runtime repo; it cannot read `PUDDLEROUTER_KEY_CHECK_REPO`. Replace
-`owner/name` with your own repo:
+runtime repo; it cannot read `PUDDLEROUTER_KEY_CHECK_REPO`. Inspect any
+existing override first: this command replaces it. Before starting serve,
+run this stock-schedule example with `owner/name` replaced by your own repo:
 
 ```sh
 swamp workflow trigger set @puddleworks/puddlerouter-key-check \
   --schedule "0 8 * * *" --input repo=owner/name
 ```
 
-See [Key check](#key-check) for why the schedule is repeated.
+See [Key check](#key-check) to preserve custom settings or update a running
+serve instance.
 
 ### Run in a separate desk
 
