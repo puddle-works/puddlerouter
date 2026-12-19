@@ -309,12 +309,23 @@ background. It asks Jev a small routing question (the same `choice` call a
 route step makes), and if that fails it raises one issue
 ("Jev's API key check failed") in the GitHub repo named by
 `PUDDLEROUTER_KEY_CHECK_REPO` (as `owner/name`), with your own `gh` login.
-Without that setting no issue is raised: the failed check is only in swamp's
-run history. puddle-works' own setup sets it to `puddle-works/puddlerouter`;
-don't point it at a repo you don't own. The issue is
-de-duplicated per outage: its key counts the checks that have passed, so a
+Without that setting a failed hook-started check raises no issue and appears
+only in swamp's run history. puddle-works' own setup sets it to
+`puddle-works/puddlerouter`; don't point it at a repo you don't own. The issue
+is de-duplicated per outage: its key counts the checks that have passed, so a
 new one is raised only after the key has worked again. The workflow's daily
-`0 8 * * *` schedule only fires under `swamp serve`. To check by hand:
+`0 8 * * *` schedule only fires under `swamp serve`. Scheduled runs do not
+receive the hook's environment variable, so set a trigger override in the
+runtime repo too, using a repo you own:
+
+```sh
+swamp workflow trigger set @puddleworks/puddlerouter-key-check \
+  --schedule "0 8 * * *" --input repo=owner/name
+```
+
+The override replaces the schedule as well as setting the input, so repeat
+the cron expression. Without the override a failed scheduled check raises no
+issue and appears only in swamp's run history. To check by hand:
 
 ```sh
 swamp workflow run @puddleworks/puddlerouter-key-check --input repo=owner/name
@@ -361,6 +372,17 @@ in `PUDDLEROUTER_STATE` (default `~/.local/state/puddlerouter`);
 Start a turn with `llm:` to skip the router for that turn, or with `capture:`
 to log it straight in Capture without asking Jev (see
 [Capture requests](#capture-requests)).
+
+If you run `swamp serve`, set the scheduled check's repo separately in the
+runtime repo; it cannot read `PUDDLEROUTER_KEY_CHECK_REPO`. Replace
+`owner/name` with your own repo:
+
+```sh
+swamp workflow trigger set @puddleworks/puddlerouter-key-check \
+  --schedule "0 8 * * *" --input repo=owner/name
+```
+
+See [Key check](#key-check) for why the schedule is repeated.
 
 ### Run in a separate desk
 
