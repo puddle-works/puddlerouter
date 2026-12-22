@@ -19,6 +19,7 @@
 import { z } from "npm:zod@4";
 import { type Config, loadConfig, parseConfig } from "./_lib/config.ts";
 import { allowPredicate } from "./_lib/allowlist.ts";
+import { hideHome } from "./_lib/home_paths.ts";
 import { type Exec, searchQuery } from "./_lib/search.ts";
 import {
   checkMerged,
@@ -809,14 +810,15 @@ export function requestDraft(
 
 /**
  * The search for a turn sent with a capture: prefix: nothing is searched, and
- * the request is the turn as typed. Capture shows the description as plain
- * text, so it has no Markdown.
+ * the request is the turn as typed, but for home folders, which are written
+ * `~`. Capture shows the description as plain text, so it has no Markdown.
  */
 export function captureSearch(
-  text: string,
+  turn: string,
   sourceRef: string,
   now: Date = new Date(),
 ): Search {
+  const text = hideHome(turn);
   const description = [
     text,
     "",
@@ -904,15 +906,18 @@ async function searchExtensions(
  * The extensions swamp finds for a deterministic turn's content words, on the
  * allowlist. Search failing is not an error, but when it leaves no allowed
  * candidate the kind is failed, not none: nothing was shown to be missing.
+ * Home folders are written `~` first, so neither the search nor the request
+ * names one. `sourceRef` is the turn's own, made before that.
  */
 export async function searchTurn(
-  text: string,
+  turn: string,
   exec: Exec,
   now: Date = new Date(),
   sourceRef = "",
   config: Pick<Config, "allowlist"> = parseConfig(""),
   store?: Store,
 ): Promise<Search> {
+  const text = hideHome(turn);
   const allow = allowPredicate(config.allowlist);
   const query = searchQuery(text);
   const { found, failed } = query
@@ -1207,7 +1212,7 @@ function resourceStore(context: MethodContext): Store {
 /** The model type: `load`, `alwaysLlm`, `recall`, `merged`, `search` and `reply`. */
 export const model = {
   type: "@puddleworks/puddlerouter",
-  version: "2026.12.22.1",
+  version: "2026.12.22.2",
   upgrades: [
     {
       toVersion: "2026.11.04.1",
@@ -1292,6 +1297,12 @@ export const model = {
         "Ships the puddlerouter-stats recipe, and is labelled puddlerouter-recipe, " +
         "so recipes-sync also installs new versions of this extension. The stats " +
         "data gains routes, the turns per route as a list. No settings changed.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.12.22.2",
+      description:
+        "A Capture request, and the extension search before it, write home folders as ~. No settings changed.",
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],

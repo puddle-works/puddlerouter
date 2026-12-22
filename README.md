@@ -291,7 +291,13 @@ which passes the turn's `sourceRef` as the idempotency key, so sending the same
 turn again gives the same request. It also passes the turn as the request's
 `phrase`, which Capture makes the first example of the spec's recipe, and the
 names of the extensions search found as `candidateExtensions`. A turn longer
-than Capture's 500-character limit is logged with no phrase. The request is
+than Capture's 500-character limit is logged with no phrase. Requests are
+copied into other places, so in the title, description and phrase a home folder
+is written `~`, a `file://` link becomes a plain path, and a project slug such
+as `-Users-<name>-app` becomes `~-app`; the extension search gets the same
+text. A bare user name with no path around it stays, and so does what follows a
+hyphen or dot in the name in someone else's slug. The `sourceRef` is still made
+from the turn as typed. The request is
 logged in the repo the hook runs puddlerouter in (`PUDDLEROUTER_REPO`), not necessarily this one: Capture's
 people and requests are that repo's swamp data, in its `capture` instance,
 which acts as Intake Bot (`intake-bot@example.com`, its `defaultAs`). With

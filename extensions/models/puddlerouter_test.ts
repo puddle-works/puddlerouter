@@ -2118,3 +2118,69 @@ Deno.test("split logs nothing for a capture:, withheld, empty or always-LLM turn
   }
   assertEquals(fake.calls.length, 1);
 });
+
+// ---- home folders stay out of Capture requests (Capture request 443) ----
+
+const PATH_TURN =
+  "why is /Users/sam/dev/x/a.log empty, see file:///home/amy/b and -Users-sam-dev-x";
+const PATH_REF = "puddlerouter:3f0c0f0000000000";
+const FORMS = ["/Users/", "/home/", "file://", "-Users-", "sam", "amy"];
+
+/** No field of a stored search names a home folder. */
+function assertNoHome(search: Record<string, unknown>) {
+  for (const [field, value] of Object.entries(search)) {
+    const text = JSON.stringify(value);
+    for (const form of FORMS) {
+      assert(!text.includes(form), `${field} has ${form}: ${text}`);
+    }
+  }
+}
+
+Deno.test("a request for a turn with home folders shows ~ in its title, description and phrase", async () => {
+  const { exec, calls } = fakeExec(NOTHING);
+  const m = await searchTurn(PATH_TURN, exec, new Date(), PATH_REF);
+  const hidden = "why is ~/dev/x/a.log empty, see ~/b and ~-dev-x";
+  assertEquals(m.requestTitle, `Recipe wanted: ${hidden}`);
+  assertEquals(m.requestPhrase, hidden);
+  assert(m.requestDescription.startsWith(`${hidden}\n`), m.requestDescription);
+  assertNoHome(m);
+  // The registry isn't asked for the user's name either.
+  assert(calls.length > 0);
+  for (const form of FORMS) {
+    assert(!JSON.stringify(calls).includes(form), `searched for ${form}`);
+  }
+});
+
+Deno.test("a capture: turn with home folders is logged with ~ in their place", () => {
+  const m = captureSearch(PATH_TURN, PATH_REF);
+  assertEquals(
+    m.requestTitle,
+    "why is ~/dev/x/a.log empty, see ~/b and ~-dev-x",
+  );
+  assertNoHome(m);
+});
+
+Deno.test("a home folder is hidden before the title is cut, so no part of one is left", () => {
+  const text = `${"x".repeat(70)} /Users/samantha/y`;
+  assertEquals(
+    captureSearch(text, PATH_REF).requestTitle,
+    `${"x".repeat(70)} ~/y`,
+  );
+});
+
+Deno.test("hiding a home folder leaves the turn's sourceRef, and so the request's key, as it was", async () => {
+  const turn = await loadTurn(PATH_TURN, 2000);
+  assertEquals(turn.text, PATH_TURN);
+  assertEquals(turn.sourceRef, "puddlerouter:7d904417f610996d");
+  const m = await searchTurn(
+    turn.text,
+    fakeExec(NOTHING).exec,
+    new Date(),
+    turn.sourceRef,
+  );
+  assertEquals(m.requestKey, turn.sourceRef);
+  assertEquals(
+    captureSearch(turn.text, turn.sourceRef).requestKey,
+    m.requestKey,
+  );
+});
