@@ -5,7 +5,8 @@
  * Known limits: a bare user name with no path around it stays. So do two forms
  * of someone else's home folder: one in the middle of a longer path or link,
  * where `/home/` is often no home folder, and what follows a hyphen or dot in
- * their name in a slug, which doesn't say where the name ends.
+ * their name in a slug, which doesn't say where the name ends. A path escaped or
+ * encoded twice, or with its name's own dot or space escaped, may keep the name.
  *
  * @module
  */
@@ -15,8 +16,10 @@ const PATH_END = String.raw`(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}_-])`;
 /** Ends a slug's name. A hyphen is the slug's own separator. */
 const SLUG_END = String.raw`(?![\p{L}\p{N}_]|\.[\p{L}\p{N}_])`;
 
-/** A link to a local file, up to its path. */
-const FILE_LINK = /\bfile:\/\/[\w.-]*(?=[/~])/gi;
+/** A link to a local file, up to its path: `file://`, and a host if it has one. */
+const FILE_LINK = /\bfile:(?:\/(?=~)|\/\/[\w.-]*(?=[/~]))/gi;
+/** A link with a slash too few, whose first folder looks like a host. */
+const SHORT_FILE_LINK = /\bfile:\/\/(?=(?:Users|home)\/)/gi;
 
 /** Where a path starts: not in the middle of another path, a name or a link. */
 const PATH_START = [
@@ -84,7 +87,9 @@ export function homeFolder(): string {
  * (which become plain paths) and in project slugs such as `-Users-<name>-app`.
  */
 export function hideHome(text: string, home: string = homeFolder()): string {
-  let out = text.replace(FILE_LINK, "");
+  let out = text.replace(SHORT_FILE_LINK, "file:///");
+  // Before the links: a link with a slash too few holds this home's first folder.
   for (const re of ownHome(home)) out = out.replace(re, "~");
-  return out.replace(HOME_PATH, "~").replace(HOME_SLUG, "~");
+  return out.replace(FILE_LINK, "").replace(HOME_PATH, "~")
+    .replace(HOME_SLUG, "~");
 }

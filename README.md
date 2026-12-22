@@ -298,7 +298,8 @@ as `-Users-<name>-app` becomes `~-app`; the extension search gets the same
 text. A bare user name with no path around it stays. So do two forms of someone
 else's home folder: one in the middle of a longer path or link
 (`ssh://host/home/<name>/x`), and, in a slug, what follows a hyphen or dot in
-their name. The `sourceRef` is still made
+their name. A path escaped or encoded twice, or with a dot or space of the name
+escaped, may keep the name. The `sourceRef` is still made
 from the turn as typed. The request is
 logged in the repo the hook runs puddlerouter in (`PUDDLEROUTER_REPO`), not necessarily this one: Capture's
 people and requests are that repo's swamp data, in its `capture` instance,
