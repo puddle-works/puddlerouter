@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/puddlerouter",
+  "version": "2026.12.22.1",
+  "reviewedAt": "2026-12-22T15:32:02Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Carried from round 1. The change adds no credential, and the stats record and recipe hold only counts, times and route names."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "Carried from round 1. stats still logs at info on entry and completion with structured placeholders; no turn text is logged. Logging is unchanged."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "Carried from round 1. stats still throws before writing if queryData is missing, and skips records that are not replies. Unchanged."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "43 of 43 tests in tests/ pass at b4b2d36; the 165 extension tests were not rerun this round. The four new phrasings are pinned with each closing mark and in upper case, and two new near misses are pinned as not matching. 20 further turns meant for Claude, tried by the reviewer, did not match. A trailing please is left out on purpose."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "Carried from round 1. stats only counts and writes its own stats instance, so a repeat is safe."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "na",
+      "note": "Carried from round 1. The change makes no external HTTP call."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Carried from round 1. No handles or cloud resources in the shipped change; the new test closes jq's stdin and awaits its output."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "No home path, real address or turn text in the change. ADR 0001 now has a dated line saying the extension is labelled puddlerouter-recipe since 2026.12.22.1, which agrees with the manifest. The round 1 low is settled."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "The stats resource description now names the shipped puddlerouter-stats recipe, so the round 1 low is settled. The schema itself is unchanged: routes is a typed list with no passthrough."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "Carried from round 1. No new resource; stats keeps its 1d lifetime and 10 versions."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "na",
+      "note": "Carried from round 1. stats is a read-only count, not a managed resource."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "na",
+      "note": "Carried from round 1. The change adds no mutating method."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "Carried from round 1. Only the stats method writes the stats spec, as the one instance stats. The recipe id differs from router-stats, so a user's copied entry does not displace it."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "Carried from round 1. stats reads stored replies through context.queryData, now also limited to specName reply; no direct repository access."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "pass",
+      "note": "Carried from round 1. Manifest and model are 2026.12.22.1, with an upgrade entry that leaves settings unchanged and truthfully names the recipe, the label and the routes field."
+    }
+  ]
+}
