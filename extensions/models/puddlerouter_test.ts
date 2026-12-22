@@ -681,7 +681,10 @@ Deno.test("requestDraft leaves the phrase blank when Capture can't hold it", () 
   const over = "y".repeat(501);
   const d = requestDraft(over, "r", "", []);
   assertEquals(d.phrase, "");
-  assert(d.description.startsWith(over), "the turn is still in the description");
+  assert(
+    d.description.startsWith(over),
+    "the turn is still in the description",
+  );
 });
 
 Deno.test("searchTurn passes the phrase, and no candidates when the turn has no content words", async () => {
@@ -1256,7 +1259,11 @@ Deno.test("search logs the request for the requester in puddlerouter.yaml", asyn
       );
       return w[0].data;
     };
-    assertEquals((await run()).requestRequester, "", "no file: the bot owns it");
+    assertEquals(
+      (await run()).requestRequester,
+      "",
+      "no file: the bot owns it",
+    );
     await Deno.writeTextFile(
       `${dir}/puddlerouter.yaml`,
       "requester: mark@example.com\n",
@@ -1535,7 +1542,10 @@ Deno.test("alwaysLlmHit does not count pasted or fenced blocks", () => {
     "alwaysLlm: ['^load the handover doc$', 'secret phrase']\n",
   ).alwaysLlm;
   assertEquals(
-    alwaysLlmHit("[pasted text]\nload the handover doc\n[code block]", patterns),
+    alwaysLlmHit(
+      "[pasted text]\nload the handover doc\n[code block]",
+      patterns,
+    ),
     "^load the handover doc$",
   );
   assertEquals(alwaysLlmHit("[pasted text] what is this?", patterns), "");
@@ -2027,7 +2037,11 @@ Deno.test("summariseReplies counts a window's turns, routes and actions", () => 
 });
 
 Deno.test("summariseReplies says none for an empty window", () => {
-  const s = summariseReplies(STATS_REPLIES, 1, new Date("2026-12-01T00:00:00Z"));
+  const s = summariseReplies(
+    STATS_REPLIES,
+    1,
+    new Date("2026-12-01T00:00:00Z"),
+  );
   assertEquals(
     [s.turns, s.routeSplit, s.actionSplit, s.medianMs, s.delay],
     [0, "none", "none", null, "no timings"],
@@ -2037,16 +2051,19 @@ Deno.test("summariseReplies says none for an empty window", () => {
 Deno.test("stats reads every stored reply and stores one stats instance", async () => {
   const w: Written[] = [];
   const asked: string[] = [];
-  await model.methods.stats.execute({ days: 7 }, {
-    ...fakeContext(w),
-    queryData: (predicate: string) => {
-      asked.push(predicate);
-      return Promise.resolve(STATS_REPLIES);
-    },
-  } as unknown as Parameters<typeof model.methods.stats.execute>[1]);
+  await model.methods.stats.execute(
+    { days: 7 },
+    {
+      ...fakeContext(w),
+      queryData: (predicate: string) => {
+        asked.push(predicate);
+        return Promise.resolve(STATS_REPLIES);
+      },
+    } as unknown as Parameters<typeof model.methods.stats.execute>[1],
+  );
   // version >= 0 asks for every version, not only the latest reply.
   assertEquals(asked, [
-    'modelType == "@puddleworks/puddlerouter" && name == "reply" && version >= 0',
+    'modelType == "@puddleworks/puddlerouter" && specName == "reply" && name == "reply" && version >= 0',
   ]);
   assertEquals(w.map((x) => [x.spec, x.name]), [["stats", "stats"]]);
   assertEquals(w[0].data.days, 7);
