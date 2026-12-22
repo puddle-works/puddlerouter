@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/puddlerouter",
+  "version": "2026.12.22.2",
+  "reviewedAt": "2026-12-22T19:54:17Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "The change reads only HOME, and only when that is already allowed. Withholding a turn that looks like a secret runs earlier, unchanged."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "The logged search query is now made from the text with home folders hidden."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "A failed search still gives kind failed; hideHome has no failing path on text."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "Three rounds by three fresh reviewers; the last passed. Tests cover the title, description, phrase and search words, a capture: turn, the unchanged sourceRef, and every form of home folder. 281 of 281 tests pass; taking out each rule fails a test. Left open, low: a file link whose host is itself called home or users is read as a link with a slash too few."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "The request's key is still the turn's sourceRef, made before anything is hidden."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "Both swamp searches keep their arguments and result checks; only the query text changes."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "The change opens no handle, process or temporary file."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "Only made-up names and example domains in the README and tests changed."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "Not touched by this change; both functions return every search field."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "Not touched by this change; no resource in the diff."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "na",
+      "note": "Not touched by this change; no method added."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "pass",
+      "note": "Not touched by this change; no method added."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "Still search; the search cache's key is a hash of the query."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "Not touched by this change; the store is used the same way."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "pass",
+      "note": "2026.12.22.2 has an upgrade entry, and the version tests pass."
+    }
+  ]
+}
