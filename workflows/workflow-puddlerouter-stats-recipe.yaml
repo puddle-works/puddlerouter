@@ -13,7 +13,7 @@ version: 1
 tags:
   maxReruns: "3"
   maxWallClock: "1m"
-  puddlerouterRecipe: '{"id":"puddlerouter-stats","extension":"@puddleworks/puddlerouter","pattern":"(?:(?:show|what are)(?: me)? )?(?:the )?(?:(?:puddle)?router (?:shadow )?(?:stats|statistics)|(?:stats|statistics) for (?:shadow running )?(?:puddle)?router)[?.!]?","dataName":"stats","each":{"path":"routes","line":"{route} {turns}"},"template":"puddlerouter, last {days} days: {turns} turns ({modeSplit}).\nRoutes: {routeSplit}.\nDid or would: {actionSplit}.\nAnswered by a recipe: {recipeTurns}.\nDelay: {delay}.","empty":"The shadow log has no turns in the last seven days.","source":{"url":"http://127.0.0.1:3002/requests/ee23b1db-a519-4dc4-99f1-d82ad8bdd33c","version":2}}'
+  puddlerouterRecipe: '{"id":"puddlerouter-stats","extension":"@puddleworks/puddlerouter","pattern":"(?:(?:show|what are)(?: me)? )?(?:the )?(?:(?:puddle)?router (?:shadow )?(?:stats|statistics)|(?:shadow )?(?:stats|statistics) for (?:the )?(?:shadow[ -]running )?(?:puddle)?router)[?.!]?","dataName":"stats","each":{"path":"routes","line":"{route} {turns}"},"template":"puddlerouter, last {days} days: {turns} turns ({modeSplit}).\nRoutes: {routeSplit}.\nDid or would: {actionSplit}.\nAnswered by a recipe: {recipeTurns}.\nDelay: {delay}.","empty":"The shadow log has no turns in the last seven days.","source":{"url":"http://127.0.0.1:3002/requests/ee23b1db-a519-4dc4-99f1-d82ad8bdd33c","version":2}}'
 jobs:
   - name: main
     steps:

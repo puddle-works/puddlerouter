@@ -26,3 +26,6 @@ repositories ("Copyright (c) 2026 puddle-works"). Declare it in the manifest as
 - Anyone may use, change and share puddlerouter, as the MIT terms allow.
 - The labels describe the extension. It is not labelled `puddlerouter-recipe`,
   because it is the router itself, not a recipe pack it calls.
+
+Update, 2026-12-22: since 2026.12.22.1 it is labelled `puddlerouter-recipe`,
+because it now ships a recipe of its own, `puddlerouter-stats`.

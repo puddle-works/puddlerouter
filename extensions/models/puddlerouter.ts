@@ -1343,7 +1343,7 @@ export const model = {
     },
     stats: {
       description:
-        "The shadow log's totals for the last few days, for the router-stats recipe.",
+        "The shadow log's totals for the last few days, for the puddlerouter-stats recipe.",
       schema: StatsSchema,
       lifetime: "1d" as const,
       garbageCollection: 10,

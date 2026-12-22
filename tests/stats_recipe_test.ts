@@ -61,6 +61,10 @@ const PHRASES = [
   "router shadow statistics",
   "stats for puddlerouter",
   "what are the stats for shadow running router",
+  "show me the shadow stats for puddlerouter",
+  "show me the stats for the shadow running puddlerouter",
+  "stats for shadow-running puddlerouter",
+  "stats for the router",
 ];
 
 Deno.test("the stats recipe answers each phrasing, with closing punctuation or not", async () => {
@@ -83,6 +87,8 @@ Deno.test("the stats recipe leaves other turns alone", async () => {
       "shadow stats",
       "stats for shadow running",
       "stats for shadow running jev",
+      "stats for the shadow running",
+      "shadow stats for the desk",
       "router status",
       "puddlerouter shadow",
       "fix the router stats recipe",
