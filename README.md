@@ -152,10 +152,6 @@ rest still applies.
   person acting is on, and Intake Bot is not on the ones it logs for you. Its
   `reads:` entry names Capture's type, `@puddleworks/capture/requests`, which
   needs `@puddleworks/recipes` 2026.11.10.1; with an older one it asks first.
-  It also has `router-stats` ("router stats"), which shows the shadow log's
-  totals for the last seven days through puddlerouter's read-only `stats`
-  method: the same counts as the totals query in
-  [Read the shadow log](#read-the-shadow-log).
 - `requester:` the email of the person this repo routes turns for. Capture
   requests are logged as theirs, with Intake Bot recorded as the account that
   logged them. They must be in Capture's people list: if not, Capture refuses
@@ -172,8 +168,8 @@ rest still applies.
 
 ## Recipes
 
-puddlerouter has no recipes of its own. `match`, `execute` and `confirm` in the
-workflow are methods of [`@puddleworks/recipes`](https://swamp-club.com/extensions/@puddleworks/recipes),
+puddlerouter ships one recipe, [the stats recipe](#the-stats-recipe). `match`,
+`execute` and `confirm` in the workflow are methods of [`@puddleworks/recipes`](https://swamp-club.com/extensions/@puddleworks/recipes),
 which holds the built-in git recipes and reads recipe packs: extensions labelled
 `puddlerouter-recipe`, one workflow per recipe. The runtime repo needs an
 instance of it named `recipes` (see [Set up](#set-up)). Without one, every turn
@@ -191,6 +187,29 @@ next day; to run it by hand:
 ```sh
 swamp workflow run @puddleworks/recipes-sync
 ```
+
+### The stats recipe
+
+"router stats", "puddlerouter shadow stats" or "show me the stats for shadow
+running puddlerouter" shows the shadow log's totals for the last seven days,
+through the read-only `stats` method: the same counts as the totals query in
+[Read the shadow log](#read-the-shadow-log). With no turns in the window it says
+so. To have it answer without asking first, add its method to `reads:` in
+`puddlerouter.yaml`:
+
+```yaml
+reads:
+  - "@puddleworks/puddlerouter stats"
+```
+
+It took the place of the `router-stats` entry in `puddlerouter.example.yaml`. If
+you copied that entry, yours still answers the phrases it matches; remove it to
+have this recipe answer them all.
+
+puddlerouter carries the `puddlerouter-recipe` label for this recipe, so
+`@puddleworks/recipes-sync` installs new versions of puddlerouter as it does any
+pack's. The hook script comes from your clone, so pull that too when the version
+changes.
 
 ## Merged turns
 
@@ -435,9 +454,11 @@ swamp data query 'modelName == "puddlerouter" && version >= 0 && workflowName in
          answer: $d.reply.answer, yes: $d.reply.yes, would: $d.reply.wouldAction,
          ms: $d.reply.elapsedMs}'
 
-# Totals: turns per route and per live action, median and 95th percentile delay
+# Totals for the last seven days: turns per route and per live action, median
+# and 95th percentile delay
 swamp data query 'modelName == "puddlerouter" && name == "reply" && version >= 0' --select content --json \
-  | jq -c '[.results[] | .content // .] | {turns: length,
+  | jq -c '(now - 7 * 86400 | floor | todate) as $since
+      | [.results[] | .content // . | select(.repliedAt >= $since)] | {turns: length,
       routes: (group_by(.route) | map({(.[0].route): length}) | add),
       would: (map(.wouldAction // "pass") | group_by(.) | map({(.[0]): length}) | add),
       ms: ([.[].elapsedMs | numbers] | sort

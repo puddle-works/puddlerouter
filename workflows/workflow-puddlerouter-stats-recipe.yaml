@@ -1,0 +1,26 @@
+id: 812a0163-2c97-4055-91a1-5b17b4b6eb19
+name: "@puddleworks/puddlerouter-stats"
+description: >-
+  Show the shadow log's totals for the last seven days: turns, turns per
+  route, what live mode did or would have done, and the delay. The
+  puddlerouterRecipe tag is the recipe puddlerouter reads (through
+  @puddleworks/recipes), so "puddlerouter shadow stats" is answered without
+  calling a model. It runs the same method as this workflow's one step. Needs a
+  @puddleworks/puddlerouter behavior named puddlerouter, and the line
+  "@puddleworks/puddlerouter stats" under reads in the desk's
+  puddlerouter.yaml to answer without asking first.
+version: 1
+tags:
+  maxReruns: "3"
+  maxWallClock: "1m"
+  puddlerouterRecipe: '{"id":"puddlerouter-stats","extension":"@puddleworks/puddlerouter","pattern":"(?:(?:show|what are)(?: me)? )?(?:the )?(?:(?:puddle)?router (?:shadow )?(?:stats|statistics)|(?:stats|statistics) for (?:shadow running )?(?:puddle)?router)[?.!]?","dataName":"stats","each":{"path":"routes","line":"{route} {turns}"},"template":"puddlerouter, last {days} days: {turns} turns ({modeSplit}).\nRoutes: {routeSplit}.\nDid or would: {actionSplit}.\nAnswered by a recipe: {recipeTurns}.\nDelay: {delay}.","empty":"The shadow log has no turns in the last seven days.","source":{"url":"http://127.0.0.1:3002/requests/ee23b1db-a519-4dc4-99f1-d82ad8bdd33c","version":2}}'
+jobs:
+  - name: main
+    steps:
+      - name: stats
+        task:
+          type: model_method
+          modelIdOrName: puddlerouter
+          methodName: stats
+          inputs:
+            days: 7
