@@ -295,8 +295,10 @@ than Capture's 500-character limit is logged with no phrase. Requests are
 copied into other places, so in the title, description and phrase a home folder
 is written `~`, a `file://` link becomes a plain path, and a project slug such
 as `-Users-<name>-app` becomes `~-app`; the extension search gets the same
-text. A bare user name with no path around it stays, and so does what follows a
-hyphen or dot in the name in someone else's slug. The `sourceRef` is still made
+text. A bare user name with no path around it stays. So do two forms of someone
+else's home folder: one in the middle of a longer path or link
+(`ssh://host/home/<name>/x`), and, in a slug, what follows a hyphen or dot in
+their name. The `sourceRef` is still made
 from the turn as typed. The request is
 logged in the repo the hook runs puddlerouter in (`PUDDLEROUTER_REPO`), not necessarily this one: Capture's
 people and requests are that repo's swamp data, in its `capture` instance,

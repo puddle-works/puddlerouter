@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1.0.13";
-import { hideHome } from "./home_paths.ts";
+import { hideHome, homeFolder } from "./home_paths.ts";
 
 /** The home folders each list runs with: "" is a run that can't read HOME. */
 const HOMES = ["/Users/sam", "/home/dev", "/Users/jo.van-dyk", ""];
@@ -17,6 +17,10 @@ const MUST_CHANGE: Array<[string, string]> = [
   ["open file:///Users/bob/a.jsonl", "open ~/a.jsonl"],
   ["[a](file://localhost/home/amy/a)", "[a](~/a)"],
   ["file:///tmp/a.log", "/tmp/a.log"],
+  ["file://box.local/Users/bob/x", "~/x"],
+  [String.raw`sed 's/\/Users\/bob\/dev/X/' a`, String.raw`sed 's/~\/dev/X/' a`],
+  [String.raw`{"p":"\/home\/amy\/x"}`, String.raw`{"p":"~\/x"}`],
+  [String.raw`printf 'a\n/Users/bob/x'`, String.raw`printf 'a\n~/x'`],
   ["?path=%2FUsers%2Fbob%2Fx", "?path=~%2Fx"],
   ["~/.claude/projects/-Users-bob-dev-x/a", "~/.claude/projects/~-dev-x/a"],
   ["-Users-bob", "~"],
@@ -29,6 +33,7 @@ const MUST_STAY = [
   "src/home/components/x",
   "./home/x",
   "app/Users/Controller.php",
+  String.raw`sed 's/src\/home\/x/y/'`,
   "https://example.com/home/about",
   "https://example.com/home/developers",
   "https://ampcode.com/threads/T-00000000-0000-0000-0000-000000000001",
@@ -66,6 +71,9 @@ Deno.test("this computer's own home folder is hidden wherever it stands and howe
     ["/srv/home/sam", "look in /srv/home/sam.", "look in ~."],
     ["/srv/home/sam", "/srv/home/sam/x", "~/x"],
     ["/srv/home/sam", "%2Fsrv%2Fhome%2Fsam%2Fx", "~%2Fx"],
+    ["/srv/home/sam", String.raw`s/\/srv\/home\/sam\/x/`, String.raw`s/~\/x/`],
+    ["/Users/bob smith", "file:///Users/bob%20smith/x", "~/x"],
+    ["/Users/José", "file:///Users/Jos%C3%A9/x", "~/x"],
     ["/srv/home/sam", "p/-srv-home-sam-dev-x/a", "p/~-dev-x/a"],
     ["/srv/home/sam", "/srv/home/samantha/x", "/srv/home/samantha/x"],
     ["/home/dev", "p/-home-dev-app/a", "p/~-app/a"],
@@ -82,4 +90,14 @@ Deno.test("this computer's own home folder is hidden wherever it stands and howe
 Deno.test("a home folder that names nobody is not searched for", () => {
   assertEquals(hideHome("/root/x and /", "/root"), "/root/x and /");
   assertEquals(hideHome("a/b/c", "/"), "a/b/c");
+});
+
+Deno.test("the home folder is HOME, or none when it can't be read without asking", () => {
+  const { state } = Deno.permissions.querySync({
+    name: "env",
+    variable: "HOME",
+  });
+  const home = state === "granted" ? Deno.env.get("HOME") ?? "" : "";
+  assertEquals(homeFolder(), home);
+  if (home) assertEquals(hideHome(`${home}/x`), "~/x");
 });

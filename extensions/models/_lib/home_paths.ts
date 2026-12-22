@@ -2,9 +2,10 @@
  * Keeps home folders out of text that leaves this computer. A home folder
  * names its owner, and the text of a request is copied into other places.
  *
- * Known limits: a bare user name with no path around it stays, and so does the
- * rest of another person's slug after a hyphen or dot in their name, since a
- * slug doesn't say where the name ends.
+ * Known limits: a bare user name with no path around it stays. So do two forms
+ * of someone else's home folder: one in the middle of a longer path or link,
+ * where `/home/` is often no home folder, and what follows a hyphen or dot in
+ * their name in a slug, which doesn't say where the name ends.
  *
  * @module
  */
@@ -15,18 +16,23 @@ const PATH_END = String.raw`(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}_-])`;
 const SLUG_END = String.raw`(?![\p{L}\p{N}_]|\.[\p{L}\p{N}_])`;
 
 /** A link to a local file, up to its path. */
-const FILE_LINK = /\bfile:\/\/(?:localhost)?(?=[/~])/gi;
+const FILE_LINK = /\bfile:\/\/[\w.-]*(?=[/~])/gi;
 
-/**
- * Any home folder at the start of a path, also with its slashes
- * percent-encoded, or straight after a one-letter option (`-v/Users/...`).
- */
+/** Where a path starts: not in the middle of another path, a name or a link. */
+const PATH_START = [
+  String.raw`(?<![\p{L}\p{N}_.~/)}\]\\-])`,
+  String.raw`(?<=(?:^|\s)-\p{L})`, // straight after an option: -v/Users/...
+  String.raw`(?<=\\[nrt])`, // after a written-out line break or tab
+  String.raw`(?<=/)(?=\\/)`, // escaped in a sed pattern: s/\/Users\/...
+].join("|");
+/** A slash as it is, escaped (`\/`) or percent-encoded. */
+const SLASH = String.raw`(?:\\?/|%2F)`;
+const NOT_NAME = String.raw`\s/\\'"\x60:;,&|<>(){}\[\]$*?#!=%…`;
+
+/** Any home folder at the start of a path. */
 const HOME_PATH = new RegExp(
-  String
-    .raw`(?:(?<![\p{L}\p{N}_.~/)}\]-])|(?<=(?:^|\s)-\p{L}))(?:/|%2F)(?:Users|home)(?:/|%2F)` +
-    String.raw`(?!Shared${PATH_END})` +
-    String
-      .raw`[^\s/\\'"\x60:;,&|<>(){}\[\]$*?#!=%…]*[^\s/\\'"\x60:;,&|<>(){}\[\]$*?#!=%….]`,
+  `(?:${PATH_START})${SLASH}(?:Users|home)${SLASH}(?!Shared${PATH_END})` +
+    `[^${NOT_NAME}]*[^${NOT_NAME}.]`,
   "gu",
 );
 
@@ -52,9 +58,12 @@ function ownHome(home: string): RegExp[] {
   const slugStart = path.startsWith("/Users/") ? "" : String
     .raw`(?<![\p{L}\p{N}])`;
   return [
-    ...[path, encodeURIComponent(path)].map((p) =>
-      new RegExp(literal(p) + PATH_END, "giu")
-    ),
+    ...[
+      path,
+      path.replaceAll("/", "\\/"),
+      encodeURI(path),
+      encodeURIComponent(path),
+    ].map((p) => new RegExp(literal(p) + PATH_END, "giu")),
     ...[...slugs].map((s) =>
       new RegExp(slugStart + literal(s) + SLUG_END, "gu")
     ),
