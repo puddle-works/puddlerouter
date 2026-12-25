@@ -102,12 +102,12 @@ Deno.test("no file or an unreadable one gives no alwaysLlm patterns", () => {
 
 Deno.test("requester is the email requests are logged for; anything else is dropped", () => {
   assertEquals(parseConfig("").requester, "");
-  const ok = parseConfig("requester: mark@example.com\n");
-  assertEquals(ok.requester, "mark@example.com");
+  const ok = parseConfig("requester: fixture-user@example.com\n");
+  assertEquals(ok.requester, "fixture-user@example.com");
   assertEquals(ok.errors, []);
   for (
     const bad of [
-      "requester: mark\n",
+      "requester: fixture-user\n",
       "requester: [a@b.c]\n",
       "requester: ''\n",
     ]

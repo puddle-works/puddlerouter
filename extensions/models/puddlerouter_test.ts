@@ -1266,9 +1266,9 @@ Deno.test("search logs the request for the requester in puddlerouter.yaml", asyn
     );
     await Deno.writeTextFile(
       `${dir}/puddlerouter.yaml`,
-      "requester: mark@example.com\n",
+      "requester: fixture-user@example.com\n",
     );
-    assertEquals((await run()).requestRequester, "mark@example.com");
+    assertEquals((await run()).requestRequester, "fixture-user@example.com");
   } finally {
     await Deno.remove(dir, { recursive: true });
   }
