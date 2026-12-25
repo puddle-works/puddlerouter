@@ -337,12 +337,36 @@ background. It asks Jev a small routing question (the same `choice` call a
 route step makes), and if that fails it raises one issue
 ("Jev's API key check failed") in the GitHub repo named by
 `PUDDLEROUTER_KEY_CHECK_REPO` (as `owner/name`), with your own `gh` login.
-Without that setting no issue is raised: the failed check is only in swamp's
-run history. puddle-works' own setup sets it to `puddle-works/puddlerouter`;
-don't point it at a repo you don't own. The issue is
-de-duplicated per outage: its key counts the checks that have passed, so a
+Without that setting a failed hook-started check raises no issue and appears
+only in swamp's run history. puddle-works' own setup sets it to
+`puddle-works/puddlerouter`; don't point it at a repo you don't own. The issue
+is de-duplicated per outage: its key counts the checks that have passed, so a
 new one is raised only after the key has worked again. The workflow's daily
-`0 8 * * *` schedule only fires under `swamp serve`. To check by hand:
+`0 8 * * *` schedule only fires under `swamp serve`. Scheduled runs do not
+receive the hook's environment variable, so they need a trigger override in
+the runtime repo too. First inspect the current trigger:
+
+```sh
+swamp workflow trigger get @puddleworks/puddlerouter-key-check
+```
+
+Before starting `swamp serve`, set the override in the runtime repo. This
+example keeps the stock `0 8 * * *` schedule; replace `owner/name` with a
+repo you own:
+
+```sh
+swamp workflow trigger set @puddleworks/puddlerouter-key-check \
+  --schedule "0 8 * * *" --input repo=owner/name
+```
+
+`trigger set` replaces the entire existing override. If yours has a custom
+schedule, time zone, inputs or catch-up policy, include the settings you want
+to keep in the command (see `swamp workflow trigger set --help`). If serve is
+already running, add `--server <serve-address>` to both commands to inspect
+and update that instance. A local `trigger set` alone only writes the config;
+the running scheduler keeps its old settings until serve reloads. Without a
+repo input a failed scheduled check raises no issue and appears only in
+swamp's run history. To check by hand:
 
 ```sh
 swamp workflow run @puddleworks/puddlerouter-key-check --input repo=owner/name
@@ -389,6 +413,19 @@ in `PUDDLEROUTER_STATE` (default `~/.local/state/puddlerouter`);
 Start a turn with `llm:` to skip the router for that turn, or with `capture:`
 to log it straight in Capture without asking Jev (see
 [Capture requests](#capture-requests)).
+
+If you run `swamp serve`, set the scheduled check's repo separately in the
+runtime repo; it cannot read `PUDDLEROUTER_KEY_CHECK_REPO`. Inspect any
+existing override first: this command replaces it. Before starting serve,
+run this stock-schedule example with `owner/name` replaced by your own repo:
+
+```sh
+swamp workflow trigger set @puddleworks/puddlerouter-key-check \
+  --schedule "0 8 * * *" --input repo=owner/name
+```
+
+See [Key check](#key-check) to preserve custom settings or update a running
+serve instance.
 
 ### Run in a separate desk
 
