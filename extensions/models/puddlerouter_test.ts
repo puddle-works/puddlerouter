@@ -327,8 +327,8 @@ const SECRETS = [
   "-----BEGIN RSA PRIVATE KEY-----",
   "password=hunter2 is that strong?",
   "export API_TOKEN: abcd1234 ok?",
-  "email me at mark@example.com about it",
-  "is 3f2a9c1b7d4e8f0a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a a good id?",
+  "email me at fixture-user@example.com about it",
+  "is 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef a good id?",
 ];
 
 Deno.test("looksSecret flags tokens, keys, passwords, emails and long hex", () => {
